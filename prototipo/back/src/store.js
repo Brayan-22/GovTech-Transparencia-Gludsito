@@ -3,6 +3,8 @@
 'use strict';
 const crypto = require('node:crypto');
 const C = require('./core.js');
+const A = require('./anomalias.js');
+const { createCroma } = require('./croma.js');
 
 const SEED = 2026;
 const GIVERS_ALL = [...C.GIVERS, 'Frutas del Valle', 'Ferretería El Tornillo', 'Fundación Manos Unidas', 'Cooperativa Solidaria del Eje', 'Una persona donante'];
@@ -18,11 +20,11 @@ function codeFor(id, pre) {
   return `${pre}-${[0, 1, 2, 3].map(i => LETTERS[h[i] % LETTERS.length]).join('')}-${10 + (h[4] % 90)}`;
 }
 
-function createStore() {
+function createStore(opts = {}) {
   const gen = C.generate(SEED);
   const r = C.rng(SEED + 1);
   const records = gen.records.map(({ _pid, ...x }) => x);
-  const st = { records, deliveries: [], reports: [], access: [], reportsByClient: new Map(), seq: 0 };
+  const st = { records, deliveries: [], reports: [], access: [], reportsByClient: new Map(), seq: 0, programas: C.PROGRAMS.map(p => ({ ...p })), croma: opts.croma || createCroma() };
   // Entregas históricas: parte confirmadas, parte sin confirmar y algunas en disputa.
   const { persons } = C.crossMatch(records);
   for (const p of persons) {
@@ -32,6 +34,12 @@ function createStore() {
     const v = r();
     addDelivery(st, { rid: p.records[0], support, giver, city: p.city, place: p.zone, confirm: v < 0.55 ? 'si' : v < 0.62 ? 'disputa' : null, date: '2026-11-' + String(1 + Math.floor(r() * 28)).padStart(2, '0') });
   }
+  refresh(st);
+  // Caso dorado: anomalías sembradas a propósito que el detector debe encontrar.
+  const g = A.sembrarCasos(st.persons, { hoy: today() });
+  st.records.push(...g.records);
+  g.deliveries.forEach(d => addDelivery(st, d));
+  st.esperado = g.esperado;
   refresh(st);
   return st;
 }
@@ -48,6 +56,7 @@ function refresh(st) {
   const res = C.crossMatch(st.records);
   st.persons = res.persons;
   st.ridToUid = {};
+  st.review = res.review;
   res.persons.forEach(p => p.records.forEach(x => (st.ridToUid[x] = p.uid)));
 }
 const dels = st => st.deliveries.map(d => ({ ...d, uid: st.ridToUid[d.rid] }));
@@ -76,13 +85,16 @@ function consulta(st, { cedula, tipo, fuente, lugar }) {
 }
 
 // Registrar una entrega genera un código LLEGÓ de un solo uso que recibe el comerciante.
-function entregar(st, { cedula, tipo, fuente, lugar }, demo) {
+async function entregar(st, { cedula, tipo, fuente, lugar }, demo) {
   const ced = C.digits(cedula);
   const r = C.lookup(st.persons, ced);
   if (r.kind !== 'found') return { error: 'La cédula no está en el registro.', status: 404 };
   if (!C.SUPPORTS.includes(tipo) || !fuente) return { error: 'Faltan el tipo de apoyo o la fuente.', status: 400 };
   const chk = C.checkDelivery(dels(st), r.person.uid, tipo, 'same');
   if (chk.level === 'block') return { error: 'Ya tiene un apoyo de este tipo. Quedó registrado como duplicado evitado.', status: 409 };
+  // Antes de entregar se verifica la cédula: una cédula cancelada por muerte no recibe.
+  const v = await st.croma.verificarCedula(ced);
+  if (v.estado === 'fallecida') return { error: 'La Registraduría reporta esta cédula como cancelada por muerte. Un funcionario debe revisar el caso.', status: 409, verificacion: v };
   const del = addDelivery(st, { rid: r.person.records[0], support: tipo, giver: fuente, city: r.person.city, place: lugar || r.person.zone, confirm: null });
   del.otp = String(crypto.randomInt(1000, 10000));
   del.otpTries = 0;
@@ -158,4 +170,22 @@ function reportesPorComuna(st) {
   return Object.entries(g).map(([zona, reportes]) => ({ zona, reportes })).sort((a, b) => b.reportes - a.reportes);
 }
 
-module.exports = { createStore, publico, consulta, entregar, confirmar, sinConfirmar, disputar, constancia, reportar, auditoria, disputas, resolver, reportesPorComuna, REPORT_CATS, GIVERS_ALL };
+// ---------- anomalías, verificaciones y programas ----------
+function anomalias(st) {
+  const programa = st.programas.find(p => p.estado === 'Activo');
+  const items = A.detectar({ persons: st.persons, records: st.records, deliveries: dels(st), access: st.access.map(a => ({ ...a, who: a.fuente })), reports: st.reports, review: st.review, programa });
+  return { resumen: A.resumen(items), caso_dorado: A.evaluarCasos(items, st.esperado, st.ridToUid), anomalias: items.slice(0, 100) };
+}
+async function verificarCedula(st, cedula) { return st.croma.verificarCedula(cedula); }
+async function verificarNit(st, nit) { return st.croma.verificarNit(nit); }
+function crearPrograma(st, b) {
+  const nombre = String(b.nombre || '').trim().slice(0, 120);
+  const territorios = (Array.isArray(b.territorios) ? b.territorios : []).map(x => String(x).trim()).filter(Boolean).slice(0, 50);
+  const apoyos = (Array.isArray(b.apoyos) ? b.apoyos : []).map(x => String(x).trim()).filter(Boolean).slice(0, 20);
+  if (!nombre || !territorios.length || !apoyos.length) return { error: 'El programa necesita nombre, al menos un territorio y un tipo de apoyo.', status: 400 };
+  const p = { id: 'p-' + (st.programas.length + 1), nombre, tipo: String(b.tipo || 'Programa social').slice(0, 40), poblacion: String(b.poblacion || '').slice(0, 80), territorios, apoyos, regla: b.regla === 'any' ? 'any' : 'same', corte: /^\d{4}-\d{2}-\d{2}$/.test(b.corte || '') ? b.corte : today(), estado: 'Borrador' };
+  st.programas.push(p);
+  return p;
+}
+
+module.exports = { anomalias, verificarCedula, verificarNit, crearPrograma, createStore, publico, consulta, entregar, confirmar, sinConfirmar, disputar, constancia, reportar, auditoria, disputas, resolver, reportesPorComuna, REPORT_CATS, GIVERS_ALL };

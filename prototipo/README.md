@@ -43,6 +43,8 @@ prototipo/
 └── back/             API en Node, sin dependencias externas
     ├── src/core.js   lógica compartida: cruce, duplicidad, agregados, privacidad
     ├── src/store.js  estado en memoria y reglas (código LLEGÓ, disputas, reportes)
+    ├── src/anomalias.js detector de anomalías (compartido con el frontend)
+    ├── src/croma.js  cliente de Croma: Registraduría y RUES
     ├── src/server.js rutas HTTP
     ├── test/         pruebas con node:test
     └── Dockerfile
@@ -50,6 +52,44 @@ prototipo/
 
 `core.js` existe una sola vez, en el backend; el frontend lo usa a través del enlace o de la copia
 que hace su Dockerfile.
+
+## Detección de anomalías
+
+`back/src/anomalias.js` revisa el registro y las entregas con reglas explicables y estadística
+simple, y devuelve una cola ordenada por riesgo (0 a 100) para que un funcionario decida. Cada
+caso dice por qué es raro y qué revisar. Solo una cédula cancelada por muerte se bloquea sola.
+
+Detecta:
+- cédulas canceladas por muerte o inexistentes en la Registraduría;
+- una cédula con dos nombres distintos;
+- el mismo apoyo entregado dos veces a la misma persona;
+- fuentes con confirmación muy por debajo del resto (puntaje z);
+- ráfagas de entregas de una fuente en un lugar el mismo día;
+- entregas fuera del territorio del programa;
+- fuentes que consultan cédulas sin entregar;
+- inscripciones en lote y reportes concentrados en una comuna.
+
+**Caso dorado:** al arrancar se siembran anomalías conocidas (una cédula fallecida que recibió,
+una cédula con otro nombre y una fundación con una ráfaga de entregas sin confirmar). Las pruebas
+exigen que el detector las encuentre todas; la pestaña Anomalías muestra cuántas encontró.
+
+## Croma (Registraduría y RUES)
+
+`back/src/croma.js` verifica cédulas en la Registraduría (`/co/registraduria/vital-status/v1`) y
+NIT en el RUES (`/co/rues/entity-by-nit/v1`) con la API de Croma. Guarda solo el resultado
+(vigente, fallecida, no encontrada), con caché de 24 horas, tiempo límite de 8 segundos y estado
+«por confirmar» si Croma no responde o se agota la cuota.
+
+Sin `CROMA_API_KEY` funciona en modo simulado con la misma forma de respuesta, porque las cédulas
+de la demo son ficticias. Para usar la API real, crea una llave de organización en
+https://platform.usecroma.com, cópiala en `prototipo/.env` (ver `.env.example`; ese archivo no se
+sube) y reinicia con `docker compose up -d`.
+
+## Programas
+
+Llegó no es solo para el sismo. Cada programa define territorio, población, tipos de apoyo, regla
+de duplicidad y fecha de corte. El sismo es el programa activo; hay dos plantillas de ejemplo y
+los funcionarios pueden crear otros (pestaña Programas o `POST /api/funcionarios/programas`).
 
 ## API
 
@@ -69,6 +109,12 @@ que hace su Dockerfile.
 | GET | `/api/funcionarios/disputas` | Entregas en disputa |
 | POST | `/api/funcionarios/disputas/:id` | Resolver: `{"decision": "entregada" \| "anular"}` |
 | GET | `/api/funcionarios/reportes` | Reportes agrupados por comuna |
+| GET | `/api/funcionarios/anomalias` | Cola de anomalías por riesgo y resultado del caso dorado |
+| POST | `/api/funcionarios/verificar-cedula` | Registraduría vía Croma: vigente, fallecida o no encontrada |
+| POST | `/api/funcionarios/verificar-nit` | RUES vía Croma: matrícula activa o no |
+| GET | `/api/funcionarios/croma` | Modo (real o simulado), consultas, caché y cuota restante |
+| GET | `/api/programas` | Programas configurados |
+| POST | `/api/funcionarios/programas` | Crear un programa nuevo |
 
 El estado vive en memoria y se reinicia con el contenedor. La interfaz todavía funciona en modo
 demo con su propio estado en el navegador; conectar cada vista a estas rutas es el siguiente paso.

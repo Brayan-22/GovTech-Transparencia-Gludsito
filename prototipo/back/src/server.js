@@ -39,14 +39,15 @@ const authorized = req => {
 const clientId = req => crypto.createHash('sha256').update(String(req.headers['x-forwarded-for'] || req.socket.remoteAddress || '')).digest('hex').slice(0, 16);
 
 const routes = [
-  ['GET', /^\/api\/salud$/, (req, res) => send(res, 200, { estado: 'ok', demo: DEMO, personas: st.persons.length })],
+  ['GET', /^\/api\/salud$/, (req, res) => send(res, 200, { estado: 'ok', demo: DEMO, personas: st.persons.length, croma: st.croma.modo })],
+  ['GET', /^\/api\/programas$/, (req, res) => send(res, 200, st.programas)],
   ['GET', /^\/api\/catalogo$/, (req, res) => send(res, 200, { ciudades: C.CITIES, comunas: C.ZONES, tipos_apoyo: C.SUPPORTS, fuentes: S.GIVERS_ALL, categorias_reporte: S.REPORT_CATS, umbral_privacidad: C.MIN_CELL })],
   ['GET', /^\/api\/publico$/, (req, res) => send(res, 200, S.publico(st))],
   ['GET', /^\/api\/constancias\/([A-Za-z0-9-]{4,20})$/, (req, res, m) => out(res, S.constancia(st, m[1]))],
   ['POST', /^\/api\/reportes$/, async (req, res) => out(res, S.reportar(st, await readJson(req), clientId(req)), 201)],
   // Fuentes de apoyo
   ['POST', /^\/api\/consultas$/, async (req, res) => out(res, S.consulta(st, await readJson(req)))],
-  ['POST', /^\/api\/entregas$/, async (req, res) => out(res, S.entregar(st, await readJson(req), DEMO), 201)],
+  ['POST', /^\/api\/entregas$/, async (req, res) => out(res, await S.entregar(st, await readJson(req), DEMO), 201)],
   ['POST', /^\/api\/entregas\/(E\d+)\/confirmar$/, async (req, res, m) => out(res, S.confirmar(st, m[1], (await readJson(req)).codigo))],
   ['POST', /^\/api\/entregas\/(E\d+)\/sin-confirmar$/, (req, res, m) => out(res, S.sinConfirmar(st, m[1]))],
   // Comerciante: «Esto no me llegó»
@@ -55,7 +56,12 @@ const routes = [
   ['GET', /^\/api\/funcionarios\/auditoria$/, (req, res) => send(res, 200, S.auditoria(st)), true],
   ['GET', /^\/api\/funcionarios\/disputas$/, (req, res) => send(res, 200, S.disputas(st)), true],
   ['POST', /^\/api\/funcionarios\/disputas\/(E\d+)$/, async (req, res, m) => out(res, S.resolver(st, m[1], (await readJson(req)).decision)), true],
-  ['GET', /^\/api\/funcionarios\/reportes$/, (req, res) => send(res, 200, S.reportesPorComuna(st)), true]
+  ['GET', /^\/api\/funcionarios\/reportes$/, (req, res) => send(res, 200, S.reportesPorComuna(st)), true],
+  ['GET', /^\/api\/funcionarios\/anomalias$/, (req, res) => send(res, 200, S.anomalias(st)), true],
+  ['POST', /^\/api\/funcionarios\/verificar-cedula$/, async (req, res) => out(res, await S.verificarCedula(st, (await readJson(req)).cedula)), true],
+  ['POST', /^\/api\/funcionarios\/verificar-nit$/, async (req, res) => out(res, await S.verificarNit(st, (await readJson(req)).nit)), true],
+  ['GET', /^\/api\/funcionarios\/croma$/, (req, res) => send(res, 200, st.croma.stats()), true],
+  ['POST', /^\/api\/funcionarios\/programas$/, async (req, res) => out(res, S.crearPrograma(st, await readJson(req)), 201), true]
 ];
 
 const server = http.createServer(async (req, res) => {

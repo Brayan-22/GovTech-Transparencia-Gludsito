@@ -4,7 +4,9 @@
 {
   'use strict';
   const C = window.Core;
-  const KEY = 'llego-demo-v3';
+  const A = window.Anomalias;
+  const API = { ok: false, croma: 'simulado' };
+  const KEY = 'llego-demo-v4';
   const SEED = 2026;
   const DEMO_ID = '9001234567';
   const $ = s => document.querySelector(s);
@@ -76,7 +78,7 @@
   const STAGES = ['Declarado', 'Recibido en bodega', 'En camino', 'Entregado', 'Confirmado con código LLEGÓ'];
   const STAGE_SHORT = ['Declarado', 'En bodega', 'En camino', 'Entregado', 'Confirmado'];
   const DONORS = ['Frutas del Valle', 'Ferretería El Tornillo', 'Fundación Manos Unidas', 'Cooperativa Solidaria del Eje', 'Una persona donante'];
-  const SOURCES_ALL = [...C.GIVERS, ...DONORS];
+  const SOURCES_ALL = [...C.GIVERS, ...DONORS, 'Fundación Ayuda Ya'];
   // Evidencias que revisa un funcionario antes de publicar una necesidad en el muro.
   const EVID = { censo: 'Está en el censo de su alcaldía', lista: 'Está en el listado de una fundación', foto: 'Foto del daño revisada', visita: 'Visita en terreno' };
   const EVID_SHORT = { censo: 'censo de la alcaldía', lista: 'listado de fundación', foto: 'foto revisada', visita: 'visita en terreno' };
@@ -156,12 +158,17 @@
     for (const g of SOURCES_ALL) { const n2 = deliveries.filter(x => x.giver === g).length + offers.filter(o => o.donor === g && o.stage < 3).length; if (n2) declared[g] = Math.ceil(n2 * (1.15 + r() * 0.7)); }
     // Una fuente que consulta muchas cédulas sin entregar: lo debe ver un funcionario.
     const access = Array.from({ length: 9 }, (_, i) => ({ ts: Date.now() - (i + 1) * 3.6e6, who: 'Cooperativa Solidaria del Eje', place: 'Bodega Pereira', ced: '9•••••' + String(1000 + Math.floor(r() * 9000)), res: 'consulta sin entrega' }));
+    // Caso dorado: anomalías sembradas que el detector debe encontrar (ver Funcionarios → Anomalías).
+    const gold = A.sembrarCasos(res.persons, { hoy: today() });
+    records.push(...gold.records);
+    gold.deliveries.forEach(x => { const id = 'E' + (++n); deliveries.push({ id, code: codeFor(id), amount: AMOUNTS[x.support], historic: true, status: 'entregada', ...x }); });
     return {
+      golden: gold.esperado, dismissed: [], programs: [], vres: null,
       records, deliveries, reports: [], events: [], links: [], distinct: [], access, needs, offers, reopen, declared, imported: 0, sentToday: 0,
       rule: 'same', avoided: 0, blocked: [], steps: {}, city: 'Todas', unread: false,
       chat: { channel: 'wa', msgs: [], stage: 'new', draft: {}, rid: null, pending: null },
       point: { giver: 'Alcaldía de Cali', support: 'Kit de mercancía', place: 'Galería de Siloé', ced: '', result: null, offer: null },
-      calc: { cost: 1500, price: 3000, fixed: 300000, days: 26 }, ncity: 'Todas', ctab: 'verificar',
+      calc: { cost: 1500, price: 3000, fixed: 300000, days: 26 }, ncity: 'Todas', ctab: 'anomalias',
       valid: null
     };
   }
@@ -177,10 +184,11 @@
       for (const k of ['access', 'blocked', 'links', 'distinct', 'events', 'reports', 'needs', 'offers']) if (!Array.isArray(S[k])) S[k] = [];
       S.reopen = S.reopen || {}; S.declared = S.declared || base.declared; S.calc = { ...base.calc, ...(st.calc || {}) };
       S.steps = S.steps || {};
+      for (const k of ['dismissed', 'programs', 'golden']) if (!Array.isArray(S[k])) S[k] = [];
       S.deliveries.forEach(d => { d.code = d.code || codeFor(d.id); d.amount = d.amount || AMOUNTS[d.support]; });
       S.reports.forEach(x => { x.category = x.category || 'Otra cosa'; x.code = x.code || codeFor(x.id, 'RP'); });
       S.chat.msgs.forEach(m => { m.ts = m.ts || Date.now(); });
-      if (S.point.result && !['found', 'near', 'none', 'done', 'code'].includes(S.point.result.kind)) S.point.result = null;
+      if (S.point.result && !['found', 'near', 'none', 'done', 'code', 'deceased'].includes(S.point.result.kind)) S.point.result = null;
       if (S.valid && !S.valid.scan) S.valid = null;
     }
   }
@@ -225,7 +233,7 @@
     return `
     <section class="band deep hero"><div class="wrap hgrid">
       <div>
-        <p class="kicker">Apoyos a comerciantes informales después del sismo del 10 de agosto</p>
+        <p class="kicker">Programa activo: ${esc(activeProgram().nombre)} · <button class="linkbtn kbtn" data-act="programs">sirve para cualquier emergencia</button></p>
         <h1>${title}</h1>
         <div class="cities" role="group" aria-label="Elegir ciudad">${['Todas', ...C.CITIES].map(c => `<button data-act="city" data-c="${c}" aria-pressed="${S.city === c}">${c === 'Todas' ? 'Las tres ciudades' : c}</button>`).join('')}</div>
         ${bits.length ? `<p class="today">${ico('clock', 18)} Hoy: ${bits.join(' · ')}</p>` : ''}
@@ -824,6 +832,7 @@
         <p>${esc(del.support)} · ${esc(del.amount)} · constancia <b>${esc(del.code)}</b>. ${ok ? 'Cuenta como entregada y confirmada en la página pública, sin datos personales.' : 'Cuenta como entregada pero no como confirmada, y baja tu porcentaje de confirmación. Se puede confirmar después.'}</p>
         ${R.notified ? `<a class="btn" href="#comerciante">${ico('chat')} Ver el chat del comerciante</a>` : ''}</div>`;
     }
+    if (R.kind === 'deceased') return `<div class="result bad"><span class="big">${ico('x', 34)}</span><h2>No se puede entregar</h2><p style="margin:0">La Registraduría reporta la cédula ${esc(mask(R.ced))} como cancelada por muerte. El caso pasó a los funcionarios; si es un error, lo corrigen ellos.</p></div>`;
     if (R.kind === 'none') return `<div class="result warn"><span class="big">${ico('user', 32)}</span><h2>No está en el registro</h2><p>La cédula ${esc(mask(R.ced))} no aparece en los censos de las alcaldías ni en las listas de fundaciones. Revisa la cédula física.</p><p>Puedes pedir su registro aquí mismo, con su autorización: un funcionario lo valida.</p><button class="btn" data-act="quickreg" data-ced="${esc(R.ced)}">${ico('plus')} Pedir registro</button></div>`;
     if (R.kind === 'near') return `<div class="result warn"><span class="big">${ico('search', 32)}</span><h2>Revisa la cédula física</h2><p style="margin:0">No hay una coincidencia exacta, pero sí una cédula registrada a un dígito de distancia. Suele ser un error al digitar: compara con el documento y vuelve a escribirla.</p></div>`;
     const p = d.byUid[R.uid];
@@ -841,7 +850,9 @@
     if (!P.ced) return;
     const r = C.lookup(data().persons, P.ced);
     let res;
-    if (r.kind === 'found') {
+    if (r.kind === 'found' && A.simularRegistraduria(r.person.id).status === 'DECEASED') {
+      P.result = { kind: 'deceased', ced: P.ced }; res = 'cédula cancelada por muerte';
+    } else if (r.kind === 'found') {
       P.result = { kind: 'found', uid: r.person.uid };
       step('dup');
       const chk = C.checkDelivery(data().dels, r.person.uid, P.support, S.rule);
@@ -902,7 +913,7 @@
   }
 
   // ---------- vista de coordinación ----------
-  const CTABS = [['verificar', 'Evidencias', 'c-verificar'], ['sinapoyo', 'Sin apoyo', 'c-sinapoyo'], ['alertas', 'Alertas', 'c-reportes'], ['registro', 'Registro único', 'c-listas', 'c-revisar'], ['aportes', 'Aportes', 'c-aportes'], ['calidad', 'Calidad y auditoría', 'c-calidad', 'c-regla']];
+  const CTABS = [['anomalias', 'Anomalías', 'c-anomalias'], ['verificar', 'Evidencias', 'c-verificar'], ['sinapoyo', 'Sin apoyo', 'c-sinapoyo'], ['alertas', 'Alertas', 'c-reportes'], ['registro', 'Registro único', 'c-listas', 'c-revisar'], ['aportes', 'Aportes', 'c-aportes'], ['calidad', 'Calidad y auditoría', 'c-calidad', 'c-regla'], ['programas', 'Programas', 'c-programas']];
   function coord() {
     const html = coordAll();
     const show = (CTABS.find(t => t[0] === S.ctab) || CTABS[0]).slice(2);
@@ -936,10 +947,10 @@
         <div><b>${num(pendN)}</b><span>necesidades por verificar</span></div>
       </div>
     </div></section>
-    <nav class="subnav" role="tablist" aria-label="Secciones de funcionarios">${CTABS.map(([k, t, ...ids]) => { const n = { verificar: pendN, alertas: open + dups.length + stale.length + dispN, registro: d.review.length }[k]; return `<button role="tab" data-act="ctab" data-k="${k}" aria-selected="${S.ctab === k}" aria-pressed="${S.ctab === k}">${t}${n ? ` <span class="cnt">${n}</span>` : ''}</button>`; }).join('')}</nav>
+    <nav class="subnav" role="tablist" aria-label="Secciones de funcionarios">${CTABS.map(([k, t, ...ids]) => { const n = { anomalias: anomalyItems().filter(x => !S.dismissed.includes(x.id) && x.severidad === 'alta').length, verificar: pendN, alertas: open + dups.length + stale.length + dispN, registro: d.review.length }[k]; return `<button role="tab" data-act="ctab" data-k="${k}" aria-selected="${S.ctab === k}" aria-pressed="${S.ctab === k}">${t}${n ? ` <span class="cnt">${n}</span>` : ''}</button>`; }).join('')}</nav>
     <section class="band" id="c-listas"><div class="wrap two">
       <div><h2>Listas que se cruzan</h2>${Object.entries(bySource).map(([s, n]) => `<div class="srow"><span>${esc(s)}</span><b>${n}</b><div class="bar"><i style="width:${n / maxS * 100}%"></i></div></div>`).join('')}
-        <h3 style="margin-top:28px">Últimas inscripciones por canal</h3>${channel.length ? `<ul class="list">${channel.slice(0, 5).map(r => { const p = personOfRid(r.rid); return `<li>${ico(r.source.includes('WhatsApp') ? 'chat' : 'box')}<div><b>${esc(r.name)}</b><small>${esc(r.city)} · ${esc(r.zone)} · ${esc(r.source)}</small></div>${p && p.sources.length > 1 ? '<span class="tag info">Ya estaba en otra lista</span>' : r.valid ? '<span class="tag ok">Validada</span>' : `<button class="btn ghost sm" data-act="validate" data-r="${esc(r.rid)}">Validar</button>`}</li>`; }).join('')}</ul>${toValidate.length ? `<p class="muted small">Quien no aparece en ningún censo se valida con la alcaldía antes de recibir un apoyo público.</p>` : ''}` : '<p class="muted">Aún no hay inscripciones por WhatsApp en esta demo.</p>'}
+        <h3 style="margin-top:28px">Últimas inscripciones por canal</h3>${channel.length ? `<ul class="list">${channel.slice(0, 5).map(r => { const p = personOfRid(r.rid); return `<li>${ico(r.source.includes('WhatsApp') ? 'chat' : 'box')}<div><b>${esc(r.name)}</b><small>${esc(r.city)} · ${esc(r.zone)} · ${esc(r.source)}</small></div>${p && p.sources.length > 1 ? '<span class="tag info">Ya estaba en otra lista</span>' : r.valid ? '<span class="tag ok">Validada</span>' : `${(s => s.status === 'DECEASED' ? '<span class="tag bad">Registraduría: fallecida</span>' : !s.found ? '<span class="tag warn">Registraduría: no existe</span>' : '<span class="tag ok">Registraduría: vigente</span>')(A.simularRegistraduria(r.id))}<button class="btn ghost sm" data-act="validate" data-r="${esc(r.rid)}">Validar</button>`}</li>`; }).join('')}</ul>${toValidate.length ? `<p class="muted small">Quien no aparece en ningún censo se valida con la alcaldía antes de recibir un apoyo público.</p>` : ''}` : '<p class="muted">Aún no hay inscripciones por WhatsApp en esta demo.</p>'}
         <h3 style="margin-top:28px">Cruzar una lista nueva</h3>
         <p class="muted small">Pega la lista de una fundación o de otra entidad (cédula, nombre, ciudad, sector, qué vende). Se cruza con todo el registro en el momento.</p>
         <form data-form="csv" style="display:grid;gap:10px"><label class="sr" for="csvin">Lista en CSV</label><textarea id="csvin" name="csv" rows="5" class="mono" style="font-size:14px">${esc(csvSample())}</textarea><div class="row"><button class="btn sm">${ico('merge', 18)} Cruzar con el registro</button>${S.imported ? `<span class="muted small">Has cruzado ${S.imported} registros en esta demo.</span>` : ''}</div></form>
@@ -948,7 +959,7 @@
         <div class="scroll"><table class="stack"><thead><tr><th>Lista A</th><th>Lista B</th><th>Por qué es la misma persona</th></tr></thead><tbody>${examples.map(m => { const a = recs[m.a], b = recs[m.b]; return `<tr><td><b>${esc(a.name)}</b><br><small class="mono">${diffId(a.id, b.id)}</small><br><small>${esc(a.source)}</small></td><td><b>${esc(b.name)}</b><br><small class="mono">${diffId(b.id, a.id)}</small><br><small>${esc(b.source)}</small></td><td>${esc(m.why)}</td></tr>`; }).join('')}</tbody></table></div>
       </div>
     </div></section>
-    ${verifySec()}${waitingSec()}
+    ${anomSec()}${verifySec()}${waitingSec()}${programsSec()}
     <section class="band soft" id="c-revisar"><div class="wrap">
       <div class="sechead"><h2>Lo dudoso no se une solo: lo decide una persona</h2><p class="muted">Cédulas casi iguales con nombres parecidos. El sistema no adivina.</p></div>
       ${d.review.length ? d.review.slice(0, 6).map(x => { const a = recs[x.a], b = recs[x.b]; return `<div class="pair"><div><b>${esc(a.name)}</b><small class="mono">${diffId(a.id, b.id)}</small><small>${esc(a.source)} · ${esc(a.city)}</small></div><div><b>${esc(b.name)}</b><small class="mono">${diffId(b.id, a.id)}</small><small>${esc(b.source)} · ${esc(b.city)}</small></div><p class="muted">${esc(x.why)}</p><div class="row"><button class="btn sm" data-act="decide" data-a="${x.a}" data-b="${x.b}" data-same="1">${ico('merge', 18)} Es la misma persona</button><button class="btn ghost sm" data-act="decide" data-a="${x.a}" data-b="${x.b}" data-same="0">Son personas distintas</button></div></div>`; }).join('') : `<div class="note">${ico('check')}<span>No hay casos pendientes.</span></div>`}
@@ -973,6 +984,62 @@
       <div><h2>Auditoría de consultas</h2><p class="muted">Cada vez que una fuente consulta una cédula queda registrado quién, dónde y cuándo. Solo un funcionario puede cambiar el celular de un comerciante.</p>
         ${S.access.length ? `<ul class="list">${S.access.slice(0, 8).map(a => `<li>${ico('search')}<div><b class="mono">${esc(a.ced)}</b><small>${esc(a.who)} · ${esc(a.place)} · ${hhmm(a.ts)}</small></div><span class="tag info">${esc(a.res)}</span></li>`).join('')}</ul>` : '<p class="muted">Aún no hay consultas.</p>'}</div>
     </div></section>`;
+  }
+  // ---------- anomalías y programas ----------
+  const allPrograms = () => [...C.PROGRAMS, ...(S.programs || [])];
+  const activeProgram = () => allPrograms().find(p => p.estado === 'Activo') || C.PROGRAMS[0];
+  function anomalyItems() {
+    const d = data();
+    return A.detectar({ persons: d.persons, records: S.records, deliveries: d.dels, access: S.access, reports: S.reports, review: d.review, programa: activeProgram() });
+  }
+  const SEV_TXT = { alta: ['bad', 'Alta'], media: ['warn', 'Media'], baja: ['info', 'Baja'] };
+  function anomSec() {
+    const all = anomalyItems();
+    const items = all.filter(x => !S.dismissed.includes(x.id));
+    const R = A.resumen(items), gold = A.evaluarCasos(all, S.golden || [], data().ridToUid);
+    const V = S.vres;
+    return `<section class="band" id="c-anomalias"><div class="wrap">
+      <div class="sechead"><h2>El sistema revisa todo; una persona decide</h2><p class="muted">Cada noche y con cada entrega, Llegó busca patrones que una persona no alcanza a ver en miles de registros. No sanciona a nadie: explica por qué algo es raro y qué revisar. Solo una cédula cancelada por muerte se bloquea sola.</p></div>
+      <div class="kpis"><div class="hl"><b>${R.total}</b><span>casos por revisar</span></div><div><b>${R.alta}</b><span>riesgo alto</span></div><div><b>${R.media}</b><span>riesgo medio</span></div><div><b>${R.baja}</b><span>riesgo bajo</span></div><div><b>${gold.detectados}/${gold.esperados}</b><span>del caso dorado detectado</span></div></div>
+      <div class="two" style="margin-top:22px">
+        <div><h3>Cola por riesgo</h3>${items.length ? `<ul class="lg">${items.slice(0, 12).map(x => `<li class="anom"><header><span class="score s-${x.severidad}">${x.puntaje}</span><b>${esc(x.titulo)}</b><span class="tag ${SEV_TXT[x.severidad][0]}">${SEV_TXT[x.severidad][1]}</span>${x.bloquea ? '<span class="tag bad">Bloqueada</span>' : ''}</header><p>${esc(x.explicacion)}</p><p class="muted small">${ico('check', 16)} ${esc(x.accion)}</p><button class="btn ghost sm" data-act="dismiss" data-id="${esc(x.id)}">Ya lo revisé</button></li>`).join('')}</ul>` : '<p class="muted">No hay casos pendientes.</p>'}
+          ${S.dismissed.length ? `<button class="linkbtn" data-act="undismiss">Mostrar ${S.dismissed.length} revisado${S.dismissed.length > 1 ? 's' : ''}</button>` : ''}</div>
+        <div><h3>Verificar una cédula en la Registraduría</h3><p class="muted small">Vía Croma, aliado del evento: dice si la cédula existe y si está vigente o cancelada por muerte. Solo se guarda el resultado.</p>
+          <form class="ced" data-form="vced"><label class="sr" for="vcedin">Cédula</label><input id="vcedin" name="ced" inputmode="numeric" autocomplete="off" placeholder="Solo números"><button class="btn">${ico('shield')} Verificar</button></form>
+          <p class="try">Para probar: <button data-act="vtryced" data-c="9555000111">Una cédula de prueba fallecida</button></p>
+          ${V ? `<div class="result ${V.estado === 'vigente' ? 'ok' : V.estado === 'por_confirmar' ? 'warn' : 'bad'}" style="padding:16px"><h3 style="margin:0 0 4px">${esc({ vigente: 'Vigente', fallecida: 'Cancelada por muerte', no_encontrada: 'No existe en la Registraduría', por_confirmar: 'Por confirmar: Croma no respondió', invalida: 'Cédula no válida' }[V.estado] || V.estado)}</h3><p class="muted small" style="margin:0">${esc(V.ced)} · ${esc(V.fuente)}</p></div>` : ''}
+          <p class="note" style="margin-top:14px">${ico('lock', 18)}<span>${API.croma === 'real' ? 'Conectado a Croma con la llave del equipo.' : 'Modo simulado: con datos ficticios no se consulta la Registraduría real. Con la llave de Croma en el servidor, la misma pantalla consulta en vivo.'}</span></p>
+          <h3 style="margin-top:24px">Qué revisa</h3><ul class="evlist">${['Cédulas canceladas por muerte o inexistentes (Registraduría)', 'Una cédula con dos nombres distintos', 'El mismo apoyo entregado dos veces', 'Fuentes con confirmación muy por debajo del resto', 'Muchas entregas en un lugar el mismo día', 'Entregas fuera del territorio del programa', 'Consultas de cédulas sin entregas', 'Inscripciones en lote y reportes concentrados'].map(t => `<li>${ico('check', 16)} ${t}</li>`).join('')}</ul></div>
+      </div>
+    </div></section>`;
+  }
+  function programsSec() {
+    return `<section class="band" id="c-programas"><div class="wrap two">
+      <div><h2>Un programa, cualquier emergencia</h2><p class="muted">El sismo es el primer programa. El mismo registro, la consulta, el código LLEGÓ, las anomalías y el tablero sirven para una ola invernal, un incendio o un programa social.</p>
+        <ul class="lg">${allPrograms().map(p => `<li><header><b>${esc(p.nombre)}</b><span class="tag ${p.estado === 'Activo' ? 'ok' : 'info'}">${esc(p.estado)}</span></header><small class="muted">${esc(p.tipo)} · ${esc(p.poblacion)} · ${esc(p.territorios.join(', '))}</small><small class="muted">Apoyos: ${esc(p.apoyos.join(', '))} · Regla: ${p.regla === 'any' ? 'un solo apoyo por persona' : 'no repetir el mismo tipo'} · Corte: ${fdate(p.corte)}</small></li>`).join('')}</ul></div>
+      <div><h3>Configurar un programa nuevo</h3>
+        <form data-form="program" class="db" style="padding:0">
+          <label for="pgn">Nombre<input id="pgn" name="nombre" required maxlength="120" placeholder="Por ejemplo: Incendios forestales Huila 2027"></label>
+          <label for="pgt">Tipo<select id="pgt" name="tipo"><option>Emergencia</option><option>Programa social</option><option>Subsidio</option></select></label>
+          <label for="pgp">Población<input id="pgp" name="poblacion" maxlength="80" placeholder="Hogares damnificados"></label>
+          <label for="pgr">Territorios, separados por coma<input id="pgr" name="territorios" required placeholder="Neiva, Pitalito"></label>
+          <label for="pga">Tipos de apoyo, separados por coma<input id="pga" name="apoyos" required placeholder="Kit de alimentos, Subsidio de arriendo"></label>
+          <label for="pgd">Regla de duplicidad<select id="pgd" name="regla"><option value="same">No repetir el mismo tipo de apoyo</option><option value="any">Un solo apoyo por persona</option></select></label>
+          <label for="pgc">Fecha de corte<input id="pgc" name="corte" type="date"></label>
+          <button class="btn">${ico('plus')} Crear programa</button>
+        </form></div>
+    </div></section>`;
+  }
+  function programsDialog() {
+    modal('Llegó sirve para cualquier programa', `<p style="margin-top:0">El mismo sistema se configura para otra emergencia o un programa social: territorio, población, tipos de apoyo, regla de duplicidad y fecha de corte.</p><ul class="lg">${allPrograms().map(p => `<li><header><b>${esc(p.nombre)}</b><span class="tag ${p.estado === 'Activo' ? 'ok' : 'info'}">${esc(p.estado)}</span></header><small class="muted">${esc(p.poblacion)} · ${esc(p.territorios.join(', '))}</small></li>`).join('')}</ul><button class="btn" data-act="close">Entendido</button>`);
+  }
+  async function verifyCed(ced) {
+    const c = C.digits(ced);
+    let v;
+    if (API.ok) { try { const r = await fetch('api/funcionarios/verificar-cedula', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ cedula: c }) }); v = await r.json(); } catch { v = null; } }
+    if (!v || v.error) { const s = A.simularRegistraduria(c); v = { estado: c.length < 6 || c.length > 10 ? 'invalida' : !s.found ? 'no_encontrada' : s.status === 'DECEASED' ? 'fallecida' : 'vigente', fuente: 'Registraduría (simulada)' }; }
+    S.vres = { ...v, ced: mask(c) };
+    save(); render();
   }
   function verifySec() {
     const pend = S.needs.filter(n => n.status === 'verificar');
@@ -1208,6 +1275,10 @@
       else { n.status = 'rechazada'; if (n.mine) chatNotice(n, 'No pudimos verificar tu necesidad con la evidencia enviada. Sigues en la lista de espera de tu ciudad. Si crees que es un error, escribe 4.'); toast('Necesidad rechazada; no sale en el muro'); }
       touch(); render(); },
     dispute: el => { const x = S.deliveries.find(y => y.id === el.dataset.d); if (!x) return; if (el.dataset.v === 'si') { x.confirm = null; x.resolved = 'entregada'; toast('Disputa cerrada: la entrega vuelve como sin confirmar'); } else { x.status = 'anulada'; toast('Entrega anulada: puede recibir de nuevo'); } S.reports.filter(r => r.delivery === x.id).forEach(r => (r.status = 'Resuelto')); touch(); render(); },
+    dismiss: el => keepY(() => { S.dismissed.push(el.dataset.id); save(); }),
+    undismiss: el => keepY(() => { S.dismissed = []; save(); }),
+    vtryced: el => verifyCed(el.dataset.c),
+    programs: () => programsDialog(),
     waitonly: el => { S.waitOnly = !!el.dataset.v; touch(); render(); },
     otptry: el => { const i = $('#otpin'); if (i) { i.value = el.dataset.c; i.focus(); } },
     nocode: () => closeDelivery(false),
@@ -1255,6 +1326,15 @@
       modal('Recibimos tu reporte', `<div class="ticket" style="margin:0"><span class="muted small">Código de seguimiento</span><span class="code">${esc(r.code)}</span><dl><dt>Tipo</dt><dd>${esc(r.category)}</dd><dt>Ciudad</dt><dd>${esc(r.city)}</dd><dt>Estado</dt><dd>${esc(r.status)}</dd></dl></div><p class="muted" style="margin:0">Guárdalo para consultar el estado en la página pública. No guardamos quién lo envió.</p><button class="btn" data-act="close">Listo</button>`);
     },
     csv: f => importCsv(f.csv.value),
+    vced: f => verifyCed(f.ced.value),
+    program: f => {
+      const v = Object.fromEntries(new FormData(f));
+      const list = t => String(t || '').split(',').map(x => x.trim()).filter(Boolean);
+      const p = { id: 'p' + Date.now(), nombre: v.nombre.trim(), tipo: v.tipo, poblacion: v.poblacion.trim() || 'Por definir', territorios: list(v.territorios), apoyos: list(v.apoyos), regla: v.regla, corte: v.corte || today(), estado: 'Borrador' };
+      if (!p.nombre || !p.territorios.length || !p.apoyos.length) return;
+      S.programs.push(p); touch(); render(); toast(`Programa «${p.nombre}» creado como borrador`);
+      if (API.ok) fetch('api/funcionarios/programas', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(p) }).catch(() => {});
+    },
     donate: f => {
       const v = Object.fromEntries(new FormData(f));
       const n = S.needs.find(x => x.id === v.need);
@@ -1306,5 +1386,5 @@
   save();
   render();
   // Si la página se sirve junto con la API (docker compose), se indica en el pie.
-  if (location.protocol.startsWith('http')) fetch('api/salud').then(r => (r.ok ? r.json() : null)).then(j => { const f = document.querySelector('footer'); if (j && j.estado === 'ok' && f) { const p = document.createElement('p'); p.className = 'small'; p.textContent = `API conectada: ${j.personas} personas en el registro único${j.demo ? ' (modo demo)' : ''}.`; f.querySelector('.wrap, div')?.appendChild(p); } }).catch(() => {});
+  if (location.protocol.startsWith('http')) fetch('api/salud').then(r => (r.ok ? r.json() : null)).then(j => { const f = document.querySelector('footer'); if (j && j.estado === 'ok') { API.ok = true; API.croma = j.croma || 'simulado'; } if (j && j.estado === 'ok' && f) { const p = document.createElement('p'); p.className = 'small'; p.textContent = `API conectada: ${j.personas} personas en el registro único${j.demo ? ' (modo demo)' : ''}.`; f.querySelector('.wrap, div')?.appendChild(p); } }).catch(() => {});
 }

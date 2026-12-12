@@ -212,6 +212,15 @@
     return { level: 'ok', prev };
   }
 
+  // ---------- programas ----------
+  // Llegó no es solo para el sismo: cada emergencia o programa social se configura con su
+  // territorio, su población, sus tipos de apoyo, su regla de duplicidad y su fecha de corte.
+  const PROGRAMS = [
+    { id: 'sismo-2026', nombre: 'Reactivación tras el sismo del 10 de agosto de 2026', tipo: 'Emergencia', poblacion: 'Comerciantes informales', territorios: ['Manizales', 'Pereira', 'Cali'], apoyos: ['Kit de mercancía', 'Capital semilla', 'Espacio de venta temporal', 'Herramientas de trabajo'], regla: 'same', corte: '2026-08-10', estado: 'Activo' },
+    { id: 'invierno-2026', nombre: 'Ola invernal 2026 (ejemplo)', tipo: 'Emergencia', poblacion: 'Hogares damnificados', territorios: ['Montería', 'Sincelejo', 'Magangué'], apoyos: ['Kit de alimentos', 'Kit de aseo', 'Subsidio de arriendo'], regla: 'same', corte: '2026-04-15', estado: 'Plantilla' },
+    { id: 'mayores-2027', nombre: 'Mercados para personas mayores (ejemplo)', tipo: 'Programa social', poblacion: 'Personas mayores sin pensión', territorios: ['Bogotá', 'Soacha'], apoyos: ['Mercado mensual'], regla: 'any', corte: '2027-01-01', estado: 'Plantilla' }
+  ];
+
   // ---------- agregados públicos ----------
   const MIN_CELL = 10;
   const cell = n => (n === 0 ? 0 : n < MIN_CELL ? '<' + MIN_CELL : n);
@@ -279,7 +288,7 @@
     return { cedulas, names, small };
   }
 
-  const api = { rng, norm, digits, damerau, nameSim, CITIES, ZONES, ACTIVITIES, DAMAGE, SUPPORTS, SOURCES, GIVERS, MIN_CELL, generate, crossMatch, lookup, checkDelivery, publicAggregates, evaluate, privacyScan, typoId };
+  const api = { rng, norm, digits, damerau, nameSim, CITIES, ZONES, ACTIVITIES, DAMAGE, SUPPORTS, SOURCES, GIVERS, MIN_CELL, generate, crossMatch, lookup, checkDelivery, publicAggregates, evaluate, privacyScan, typoId, PROGRAMS };
   root.Core = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);

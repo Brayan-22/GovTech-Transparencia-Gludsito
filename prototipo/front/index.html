@@ -368,6 +368,10 @@ dialog::backdrop{background:#021a19a6}
 .need{background:var(--bg);border:1px solid var(--line);border-radius:22px;padding:18px;display:grid;gap:12px;align-content:start}
 .soft .need{border-color:transparent;box-shadow:0 1px 2px #0000000d}
 .need header{display:flex;gap:12px;align-items:center}
+.anom header{display:flex;gap:10px;align-items:center;flex-wrap:wrap;justify-content:flex-start}.anom header b{flex:1;text-align:left}.anom .btn{justify-self:start;width:auto}.anom p{margin:6px 0}
+.score{display:inline-grid;place-items:center;min-width:40px;height:40px;border-radius:12px;font-weight:800;font-variant-numeric:tabular-nums}
+.score.s-alta{background:var(--bad);color:#fff}.score.s-media{background:var(--warnbg);color:var(--warn);border:1px solid var(--warn)}.score.s-baja{background:var(--soft);color:var(--acc)}
+.kbtn{color:inherit;text-decoration:underline;font:inherit;padding:0;min-height:0;background:none;border:0;cursor:pointer}
 .need .evid{display:flex;gap:6px;align-items:center;margin:0;font-size:14px;color:var(--acc);font-weight:600}
 .need .evid svg{flex:none}
 .result.code{background:var(--soft);border-color:var(--acc)}.result.code .big{background:var(--acc)}
@@ -438,6 +442,7 @@ dialog::backdrop{background:#021a19a6}
 <dialog id="modal" aria-labelledby="mtitle"><div class="dh"><h2 id="mtitle"></h2><button class="x" data-act="close" aria-label="Cerrar"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div><div class="db" id="mbody"></div></dialog>
 <div id="toast" role="status" aria-live="polite"></div>
 <script src="core.js"></script>
+<script src="anomalias.js"></script>
 <script src="app.js"></script>
 </body>
 </html>
