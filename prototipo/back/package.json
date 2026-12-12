@@ -1,0 +1,13 @@
+{
+  "name": "llego-back",
+  "version": "0.1.0",
+  "private": true,
+  "description": "API de Llegó: registro único, consulta sí o no, entregas con código LLEGÓ y datos públicos agregados. Datos ficticios.",
+  "main": "src/server.js",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "start": "node src/server.js",
+    "test": "node --test test/*.test.js"
+  },
+  "license": "MIT"
+}

@@ -1,0 +1,20 @@
+# Llegó: frontend (nginx) + API (Node). Datos ficticios en memoria.
+# Uso: docker compose up --build  →  http://localhost:8080
+services:
+  back:
+    build: ./back
+    environment:
+      LLEGO_DEMO: "1"
+      # Si se define, las rutas /api/funcionarios exigen «Authorization: Bearer <token>».
+      FUNCIONARIOS_TOKEN: ${FUNCIONARIOS_TOKEN:-}
+    restart: unless-stopped
+
+  front:
+    build:
+      context: .
+      dockerfile: front/Dockerfile
+    ports:
+      - "127.0.0.1:${LLEGO_PORT:-8080}:8080"
+    depends_on:
+      - back
+    restart: unless-stopped

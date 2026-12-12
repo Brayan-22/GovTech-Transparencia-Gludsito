@@ -241,7 +241,7 @@
         con_al_menos_un_apoyo: new Set(live.map(d => d.uid)).size,
         sin_ningun_apoyo: persons.length - new Set(live.map(d => d.uid)).size,
         entregas: live.length,
-        confirmadas_por_comerciante: confirmed,
+        confirmadas_con_codigo: confirmed,
         reportes_abiertos: reports.filter(x => x.status !== 'Resuelto').length
       },
       por_ciudad: byCity, por_tipo: bySupport, por_entidad: byGiver
@@ -274,10 +274,12 @@
     const low = norm(text);
     const names = records.filter(x => { const t = norm(x.name).split(' '); return t.length >= 2 && low.includes(t.slice(0, 2).join(' ')); }).length;
     let small = 0;
-    const walk = o => { if (Array.isArray(o)) o.forEach(walk); else if (o && typeof o === 'object') for (const [k, v] of Object.entries(o)) { if (['entregas', 'confirmadas_por_comerciante'].includes(k) && typeof v === 'number' && v > 0 && v < MIN_CELL) small++; walk(v); } };
+    const walk = o => { if (Array.isArray(o)) o.forEach(walk); else if (o && typeof o === 'object') for (const [k, v] of Object.entries(o)) { if (['entregas', 'confirmadas_con_codigo', 'en_disputa'].includes(k) && typeof v === 'number' && v > 0 && v < MIN_CELL) small++; walk(v); } };
     walk(publicJson.por_tipo); walk(publicJson.por_entidad);
     return { cedulas, names, small };
   }
 
-  root.Core = { rng, norm, digits, damerau, nameSim, CITIES, ZONES, ACTIVITIES, DAMAGE, SUPPORTS, SOURCES, GIVERS, MIN_CELL, generate, crossMatch, lookup, checkDelivery, publicAggregates, evaluate, privacyScan, typoId };
+  const api = { rng, norm, digits, damerau, nameSim, CITIES, ZONES, ACTIVITIES, DAMAGE, SUPPORTS, SOURCES, GIVERS, MIN_CELL, generate, crossMatch, lookup, checkDelivery, publicAggregates, evaluate, privacyScan, typoId };
+  root.Core = api;
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);

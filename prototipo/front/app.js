@@ -1305,4 +1305,6 @@
   load();
   save();
   render();
+  // Si la página se sirve junto con la API (docker compose), se indica en el pie.
+  if (location.protocol.startsWith('http')) fetch('api/salud').then(r => (r.ok ? r.json() : null)).then(j => { const f = document.querySelector('footer'); if (j && j.estado === 'ok' && f) { const p = document.createElement('p'); p.className = 'small'; p.textContent = `API conectada: ${j.personas} personas en el registro único${j.demo ? ' (modo demo)' : ''}.`; f.querySelector('.wrap, div')?.appendChild(p); } }).catch(() => {});
 }

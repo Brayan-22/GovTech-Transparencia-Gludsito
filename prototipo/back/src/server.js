@@ -1,0 +1,83 @@
+// API de Llegó. Node sin dependencias externas.
+'use strict';
+const http = require('node:http');
+const crypto = require('node:crypto');
+const S = require('./store.js');
+const C = require('./core.js');
+
+const PORT = Number(process.env.PORT) || 3000;
+// Modo demo: la respuesta de una entrega incluye el código LLEGÓ para poder probar sin WhatsApp.
+const DEMO = process.env.LLEGO_DEMO !== '0';
+// Si se define, las rutas de funcionarios exigen «Authorization: Bearer <token>».
+const TOKEN = process.env.FUNCIONARIOS_TOKEN || '';
+const MAX_BODY = 16 * 1024;
+
+const st = S.createStore();
+
+function send(res, status, body) {
+  const data = JSON.stringify(body);
+  res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' });
+  res.end(data);
+}
+const out = (res, r, ok = 200) => (r && r.error ? send(res, r.status || 400, { error: r.error }) : send(res, ok, r));
+
+function readJson(req) {
+  return new Promise((resolve, reject) => {
+    let size = 0; const chunks = [];
+    req.on('data', c => { size += c.length; if (size > MAX_BODY) { reject(Object.assign(new Error('Cuerpo demasiado grande'), { status: 413 })); req.destroy(); } else chunks.push(c); });
+    req.on('end', () => { try { resolve(chunks.length ? JSON.parse(Buffer.concat(chunks).toString('utf8')) : {}); } catch { reject(Object.assign(new Error('JSON no válido'), { status: 400 })); } });
+    req.on('error', reject);
+  });
+}
+const authorized = req => {
+  if (!TOKEN) return true;
+  const h = String(req.headers.authorization || '');
+  const a = Buffer.from(h), b = Buffer.from('Bearer ' + TOKEN);
+  return a.length === b.length && crypto.timingSafeEqual(a, b);
+};
+// Identificador del dispositivo para el límite de reportes: un hash, nunca la IP en claro.
+const clientId = req => crypto.createHash('sha256').update(String(req.headers['x-forwarded-for'] || req.socket.remoteAddress || '')).digest('hex').slice(0, 16);
+
+const routes = [
+  ['GET', /^\/api\/salud$/, (req, res) => send(res, 200, { estado: 'ok', demo: DEMO, personas: st.persons.length })],
+  ['GET', /^\/api\/catalogo$/, (req, res) => send(res, 200, { ciudades: C.CITIES, comunas: C.ZONES, tipos_apoyo: C.SUPPORTS, fuentes: S.GIVERS_ALL, categorias_reporte: S.REPORT_CATS, umbral_privacidad: C.MIN_CELL })],
+  ['GET', /^\/api\/publico$/, (req, res) => send(res, 200, S.publico(st))],
+  ['GET', /^\/api\/constancias\/([A-Za-z0-9-]{4,20})$/, (req, res, m) => out(res, S.constancia(st, m[1]))],
+  ['POST', /^\/api\/reportes$/, async (req, res) => out(res, S.reportar(st, await readJson(req), clientId(req)), 201)],
+  // Fuentes de apoyo
+  ['POST', /^\/api\/consultas$/, async (req, res) => out(res, S.consulta(st, await readJson(req)))],
+  ['POST', /^\/api\/entregas$/, async (req, res) => out(res, S.entregar(st, await readJson(req), DEMO), 201)],
+  ['POST', /^\/api\/entregas\/(E\d+)\/confirmar$/, async (req, res, m) => out(res, S.confirmar(st, m[1], (await readJson(req)).codigo))],
+  ['POST', /^\/api\/entregas\/(E\d+)\/sin-confirmar$/, (req, res, m) => out(res, S.sinConfirmar(st, m[1]))],
+  // Comerciante: «Esto no me llegó»
+  ['POST', /^\/api\/entregas\/(E\d+)\/disputa$/, (req, res, m) => out(res, S.disputar(st, m[1]))],
+  // Funcionarios
+  ['GET', /^\/api\/funcionarios\/auditoria$/, (req, res) => send(res, 200, S.auditoria(st)), true],
+  ['GET', /^\/api\/funcionarios\/disputas$/, (req, res) => send(res, 200, S.disputas(st)), true],
+  ['POST', /^\/api\/funcionarios\/disputas\/(E\d+)$/, async (req, res, m) => out(res, S.resolver(st, m[1], (await readJson(req)).decision)), true],
+  ['GET', /^\/api\/funcionarios\/reportes$/, (req, res) => send(res, 200, S.reportesPorComuna(st)), true]
+];
+
+const server = http.createServer(async (req, res) => {
+  const url = new URL(req.url, 'http://localhost');
+  try {
+    for (const [method, re, fn, restricted] of routes) {
+      const m = url.pathname.match(re);
+      if (!m) continue;
+      if (req.method !== method) continue;
+      if (restricted && !authorized(req)) return send(res, 401, { error: 'Solo funcionarios con usuario institucional.' });
+      return await fn(req, res, m);
+    }
+    send(res, 404, { error: 'Ruta no encontrada.' });
+  } catch (e) {
+    send(res, e.status || 500, { error: e.status ? e.message : 'Error interno.' });
+    if (!e.status) console.error(e);
+  }
+});
+
+if (require.main === module) {
+  server.listen(PORT, () => console.log(`API de Llegó en el puerto ${PORT}${DEMO ? ' (modo demo)' : ''}${TOKEN ? '' : ' · rutas de funcionarios sin token'}`));
+  const stop = () => server.close(() => process.exit(0));
+  process.on('SIGTERM', stop); process.on('SIGINT', stop);
+}
+module.exports = { server };

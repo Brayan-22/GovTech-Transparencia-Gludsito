@@ -9,21 +9,78 @@ estado de la demo se guarda en `localStorage`.
 
 ## Cómo abrirlo
 
-Sirve la carpeta con cualquier servidor estático y abre `index.html`:
+Con Docker (frontend y API juntos):
 
 ```sh
 cd prototipo
-python3 -m http.server 8000
+docker compose up --build
 ```
+
+Abre http://localhost:8080. El pie de la página dice «API conectada» cuando el backend responde.
+Variables opcionales: `LLEGO_PORT` (puerto local, 8080 por defecto) y `FUNCIONARIOS_TOKEN` (si se
+define, las rutas `/api/funcionarios/*` exigen `Authorization: Bearer <token>`).
+
+Sin Docker:
+
+```sh
+cd prototipo/back && npm start          # API en http://localhost:3000
+cd prototipo/front && python3 -m http.server 8000   # interfaz, sin API
+```
+
+Pruebas de la API: `cd prototipo/back && npm test` (Node 22 o superior, sin dependencias).
+
+## Estructura
+
+```
+prototipo/
+├── docker-compose.yml
+├── front/            interfaz estática servida con nginx
+│   ├── index.html    estilos y estructura
+│   ├── app.js        las cuatro vistas y el chat simulado
+│   ├── core.js       enlace a back/src/core.js (en Docker se copia)
+│   ├── nginx.conf    sirve la interfaz y reenvía /api al backend
+│   └── Dockerfile
+└── back/             API en Node, sin dependencias externas
+    ├── src/core.js   lógica compartida: cruce, duplicidad, agregados, privacidad
+    ├── src/store.js  estado en memoria y reglas (código LLEGÓ, disputas, reportes)
+    ├── src/server.js rutas HTTP
+    ├── test/         pruebas con node:test
+    └── Dockerfile
+```
+
+`core.js` existe una sola vez, en el backend; el frontend lo usa a través del enlace o de la copia
+que hace su Dockerfile.
+
+## API
+
+| Método | Ruta | Para qué |
+|---|---|---|
+| GET | `/api/salud` | Estado del servicio |
+| GET | `/api/catalogo` | Ciudades, comunas, tipos de apoyo, fuentes y categorías de reporte |
+| GET | `/api/publico` | Datos abiertos agregados, con la verificación de privacidad |
+| GET | `/api/constancias/:codigo` | Verificar una constancia LG sin datos personales |
+| POST | `/api/reportes` | Reporte anónimo (máximo 3 por dispositivo al día) |
+| POST | `/api/consultas` | Fuente de apoyo: ¿ya tiene un apoyo de este tipo? Responde solo sí o no |
+| POST | `/api/entregas` | Registrar una entrega; genera el código LLEGÓ (en modo demo viene en la respuesta) |
+| POST | `/api/entregas/:id/confirmar` | Confirmar con el código que dicta el comerciante |
+| POST | `/api/entregas/:id/sin-confirmar` | Cerrar la entrega sin código |
+| POST | `/api/entregas/:id/disputa` | El comerciante dice que no le llegó |
+| GET | `/api/funcionarios/auditoria` | Consultas recientes y fuentes que consultan sin entregar |
+| GET | `/api/funcionarios/disputas` | Entregas en disputa |
+| POST | `/api/funcionarios/disputas/:id` | Resolver: `{"decision": "entregada" \| "anular"}` |
+| GET | `/api/funcionarios/reportes` | Reportes agrupados por comuna |
+
+El estado vive en memoria y se reinicia con el contenedor. La interfaz todavía funciona en modo
+demo con su propio estado en el navegador; conectar cada vista a estas rutas es el siguiente paso.
 
 ## Qué hay
 
-- `index.html`: estilos y estructura (marca de Llegó, tema claro y oscuro, adaptable a celular).
-- `core.js`: lógica pura. Genera listas ficticias con errores reales, cruza las listas por cédula
+- `front/index.html`: estilos y estructura (marca de Llegó, tema claro y oscuro, adaptable a celular).
+- `back/src/core.js`: lógica pura. Genera listas ficticias con errores reales, cruza las listas por cédula
   con tolerancia a errores de digitación (Damerau-Levenshtein y similitud de nombres), detecta
   duplicados antes de entregar, arma los agregados públicos y revisa que no se publiquen datos
   personales.
-- `app.js`: la interfaz.
+- `front/app.js`: la interfaz.
   - **Ciudadanía** (página pública): comercios esperando por ciudad y comuna, mapa, reactivación
     («¿volvieron a vender?»), % entregado frente a lo declarado y % confirmado por fuente, disputas,
     muro de necesidades verificadas con lo mínimo (tipo de negocio, ciudad, qué necesita, qué
