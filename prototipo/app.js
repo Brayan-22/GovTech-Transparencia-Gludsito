@@ -4,7 +4,7 @@
 {
   'use strict';
   const C = window.Core;
-  const KEY = 'llego-demo-v2';
+  const KEY = 'llego-demo-v3';
   const SEED = 2026;
   const DEMO_ID = '9001234567';
   const $ = s => document.querySelector(s);
@@ -56,6 +56,7 @@
     play: 'M8 5l11 7-11 7z',
     globe: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z M3 12h18 M12 3c2.5 2.6 3.5 5.6 3.5 9s-1 6.4-3.5 9c-2.5-2.6-3.5-5.6-3.5-9s1-6.4 3.5-9z',
     plus: 'M12 5v14 M5 12h14',
+    image: 'M4 5h16v14H4z M4 16l5-5 4 4 3-3 4 4 M15.5 8.5a1.5 1.5 0 1 0 0 .1',
     heart: 'M12 20s-7.5-4.6-9-9.3C2 7.4 4.2 4.5 7.4 4.5c2 0 3.6 1.1 4.6 2.7 1-1.6 2.6-2.7 4.6-2.7 3.2 0 5.4 2.9 4.4 6.2C19.5 15.4 12 20 12 20z',
     truck: 'M2.5 6.5h11v9h-11z M13.5 9.5h4l3 3v3h-7 M6.5 18.5a1.8 1.8 0 1 0 0-.1 M17 18.5a1.8 1.8 0 1 0 0-.1',
     store: 'M3.5 9l1.5-5h14l1.5 5 M3.5 9a2.8 2.8 0 0 0 5.7 0 2.8 2.8 0 0 0 5.6 0 2.8 2.8 0 0 0 5.7 0 M5 11.5V20h14v-8.5 M10 20v-5h4v5',
@@ -68,13 +69,18 @@
   const SUP_SHORT = { 'Kit de mercancía': 'Kit de mercancía', 'Capital semilla': 'Capital semilla', 'Espacio de venta temporal': 'Espacio de venta', 'Herramientas de trabajo': 'Herramientas' };
   const SUP_ART = { 'Kit de mercancía': 'un kit de mercancía', 'Capital semilla': 'capital semilla', 'Espacio de venta temporal': 'un espacio de venta temporal', 'Herramientas de trabajo': 'herramientas de trabajo' };
   const AMOUNTS = { 'Kit de mercancía': '1 kit', 'Capital semilla': '$ 800.000', 'Espacio de venta temporal': '3 meses', 'Herramientas de trabajo': '1 juego' };
-  const CATS = ['Me cobraron por un apoyo', 'Dicen que me entregaron y no me llegó', 'Llegó incompleto o en mal estado', 'Se lo dieron a alguien que no es comerciante afectado', 'Otra cosa'];
+  const CATS = ['En mi sector nadie ha recibido', 'Conozco a alguien que no está registrado', 'Esta colecta parece falsa', 'Me cobraron por un apoyo', 'Dicen que me entregaron y no me llegó', 'Se lo dieron a alguien que no es comerciante afectado', 'Otra cosa'];
+  const REPORT_LIMIT = 3;
   const RSTATES = ['Recibido', 'En revisión', 'Resuelto'];
   // Aportes de fuentes de apoyo privadas: cada uno se sigue paso a paso hasta que quien lo recibe confirma.
-  const STAGES = ['Declarado', 'Recibido en bodega', 'En camino', 'Entregado', 'Confirmado por quien lo recibió'];
+  const STAGES = ['Declarado', 'Recibido en bodega', 'En camino', 'Entregado', 'Confirmado con código LLEGÓ'];
   const STAGE_SHORT = ['Declarado', 'En bodega', 'En camino', 'Entregado', 'Confirmado'];
   const DONORS = ['Frutas del Valle', 'Ferretería El Tornillo', 'Fundación Manos Unidas', 'Cooperativa Solidaria del Eje', 'Una persona donante'];
   const SOURCES_ALL = [...C.GIVERS, ...DONORS];
+  // Evidencias que revisa un funcionario antes de publicar una necesidad en el muro.
+  const EVID = { censo: 'Está en el censo de su alcaldía', lista: 'Está en el listado de una fundación', foto: 'Foto del daño revisada', visita: 'Visita en terreno' };
+  const EVID_SHORT = { censo: 'censo de la alcaldía', lista: 'listado de fundación', foto: 'foto revisada', visita: 'visita en terreno' };
+  const otp = () => String(1000 + Math.floor(Math.random() * 9000));
   const REOPEN = { si: 'Volvió a vender', medias: 'Vende a medias', no: 'Todavía no puede vender' };
   const supportOfDamage = d => (/herramient/i.test(d) ? 'Herramientas de trabajo' : /puesto|local/i.test(d) && !/mercanc/i.test(d) ? 'Espacio de venta temporal' : 'Kit de mercancía');
   function needLabel(activity, support) {
@@ -92,7 +98,7 @@
     return '5 kits de mercancía';
   }
   const tradeOf = activity => `Un comercio de ${String(activity || 'barrio').toLowerCase()}`;
-  const cell = n => (n > 0 && n < C.MIN_CELL ? 'menos de 5' : num(n));
+  const cell = n => (n > 0 && n < C.MIN_CELL ? `menos de ${C.MIN_CELL}` : num(n));
   const ago = n => { const d = new Date(); d.setDate(d.getDate() - n); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
   const daysSince = d => Math.round((new Date(today() + 'T12:00:00') - new Date(d + 'T12:00:00')) / 864e5);
   const cop = n => '$ ' + Math.round(n).toLocaleString('es-CO');
@@ -114,7 +120,7 @@
       if (r() < 0.38) {
         const support = C.SUPPORTS[Math.floor(r() * C.SUPPORTS.length)];
         const giver = r() < 0.6 ? `Alcaldía de ${p.city}` : C.GIVERS[3 + Math.floor(r() * 3)];
-        add(p.records[0], support, giver, p.city, p.zone, r() < 0.55 ? 'si' : null);
+        add(p.records[0], support, giver, p.city, p.zone, r() < 0.55 ? 'si' : r() < 0.15 ? 'disputa' : null);
         // Antes no había cruce: algunos recibieron lo mismo dos veces de entidades distintas.
         if (p.records.length > 1 && r() < 0.35) add(p.records[1], support, giver.startsWith('Alcaldía') ? 'Fundación Reactiva' : `Alcaldía de ${p.city}`, p.city, p.zone, null);
       }
@@ -129,7 +135,9 @@
     for (const p of waiting) {
       if (needs.length >= 12 || r() > 0.14) continue;
       const support = supportOfDamage(p.damage);
-      const nd = { id: 'N' + (++k), rid: p.records[0], city: p.city, activity: p.activity, support, label: needLabel(p.activity, support), date: ago(3 + Math.floor(r() * 12)), status: 'abierta', offer: null };
+      const official = p.sources.some(x => C.SOURCES[x]?.kind === 'censo');
+      const nd = { id: 'N' + (++k), rid: p.records[0], city: p.city, activity: p.activity, support, label: needLabel(p.activity, support), date: ago(3 + Math.floor(r() * 12)), status: 'abierta', offer: null, evidence: [official ? 'censo' : 'lista', r() < 0.6 ? 'foto' : 'visita'] };
+      if (needs.length >= 9) { nd.status = 'verificar'; nd.evidence = [official ? 'censo' : 'lista', 'foto']; }
       needs.push(nd);
       const i = needs.length;
       if (i <= 3 || (i >= 6 && i <= 9)) {
@@ -143,8 +151,13 @@
         if (i <= 3) { const id = 'E' + (++n); const dd = hist[3].date; deliveries.push({ id, code: codeFor(id), rid: p.records[0], support, giver: o.donor, city: p.city, date: dd, place: p.zone, amount: nd.label, confirm: 'si', historic: true, status: 'entregada', offer: oid }); o.delivery = id; reopen[p.records[0]] = i === 3 ? 'medias' : 'si'; }
       }
     }
+    // Lo que cada fuente declaró que iba a entregar, para publicar el porcentaje entregado.
+    const declared = {};
+    for (const g of SOURCES_ALL) { const n2 = deliveries.filter(x => x.giver === g).length + offers.filter(o => o.donor === g && o.stage < 3).length; if (n2) declared[g] = Math.ceil(n2 * (1.15 + r() * 0.7)); }
+    // Una fuente que consulta muchas cédulas sin entregar: lo debe ver un funcionario.
+    const access = Array.from({ length: 9 }, (_, i) => ({ ts: Date.now() - (i + 1) * 3.6e6, who: 'Cooperativa Solidaria del Eje', place: 'Bodega Pereira', ced: '9•••••' + String(1000 + Math.floor(r() * 9000)), res: 'consulta sin entrega' }));
     return {
-      records, deliveries, reports: [], events: [], links: [], distinct: [], access: [], needs, offers, reopen, imported: 0,
+      records, deliveries, reports: [], events: [], links: [], distinct: [], access, needs, offers, reopen, declared, imported: 0, sentToday: 0,
       rule: 'same', avoided: 0, blocked: [], steps: {}, city: 'Todas', unread: false,
       chat: { channel: 'wa', msgs: [], stage: 'new', draft: {}, rid: null, pending: null },
       point: { giver: 'Alcaldía de Cali', support: 'Kit de mercancía', place: 'Galería de Siloé', ced: '', result: null, offer: null },
@@ -162,12 +175,12 @@
       S.point = { ...base.point, ...(st.point || {}) };
       S.chat = { ...base.chat, ...(st.chat || {}) };
       for (const k of ['access', 'blocked', 'links', 'distinct', 'events', 'reports', 'needs', 'offers']) if (!Array.isArray(S[k])) S[k] = [];
-      S.reopen = S.reopen || {}; S.calc = { ...base.calc, ...(st.calc || {}) };
+      S.reopen = S.reopen || {}; S.declared = S.declared || base.declared; S.calc = { ...base.calc, ...(st.calc || {}) };
       S.steps = S.steps || {};
       S.deliveries.forEach(d => { d.code = d.code || codeFor(d.id); d.amount = d.amount || AMOUNTS[d.support]; });
       S.reports.forEach(x => { x.category = x.category || 'Otra cosa'; x.code = x.code || codeFor(x.id, 'RP'); });
       S.chat.msgs.forEach(m => { m.ts = m.ts || Date.now(); });
-      if (S.point.result && !['found', 'near', 'none', 'done'].includes(S.point.result.kind)) S.point.result = null;
+      if (S.point.result && !['found', 'near', 'none', 'done', 'code'].includes(S.point.result.kind)) S.point.result = null;
       if (S.valid && !S.valid.scan) S.valid = null;
     }
   }
@@ -195,7 +208,7 @@
     const d = data();
     const ps = d.persons.filter(p => city === 'Todas' || p.city === city);
     const got = new Set(), conf = new Set(), recent = new Set();
-    d.dels.forEach(x => { if (x.status === 'anulada') return; got.add(x.uid); if (x.confirm === 'si') conf.add(x.uid); if (!x.historic && x.date === today()) recent.add(x.uid); });
+    d.dels.forEach(x => { if (x.status === 'anulada' || x.confirm === 'disputa') return; got.add(x.uid); if (x.confirm === 'si') conf.add(x.uid); if (!x.historic && x.date === today()) recent.add(x.uid); });
     const order = { c: 0, r: 1, w: 2 };
     const list = ps.map(p => ({ s: conf.has(p.uid) ? 'c' : got.has(p.uid) ? 'r' : 'w', n: recent.has(p.uid) })).sort((a, b) => order[a.s] - order[b.s]);
     const c = list.filter(x => x.s === 'c').length, r = list.filter(x => x.s === 'r').length;
@@ -242,8 +255,14 @@
         <div class="cname">${esc(x.city)}</div>
         <div class="stack3" role="img" aria-label="${esc(x.city)}: ${x.c + x.r} de ${x.total} recibieron"><i class="c" style="width:${pc}%"></i><i class="r" style="width:${pr}%"></i></div>
         <div class="cmeta"><span>${sw('c')}<b>${x.c}</b> confirmaron</span><span>${sw('r2')}<b>${x.r}</b> sin confirmar</span><span class="w"><b>${x.w}</b> esperan</span><span>de <b>${x.total}</b> inscritos</span>${x.dup ? `<span><b>${x.dup}</b> ${x.dup === 1 ? 'entrega duplicada evitada' : 'entregas duplicadas evitadas'}</span>` : ''}</div>
+        ${zonesOf(x.city)}
       </div>`; }).join('')}
     </div></div></div></section>`;
+  }
+  function zonesOf(city) {
+    const d = data(), got = new Set(d.dels.filter(x => x.status !== 'anulada' && x.confirm !== 'disputa').map(x => x.uid));
+    const zs = C.ZONES[city].map(z => { const ps = d.persons.filter(p => p.city === city && p.zone === z); return { z, t: ps.length, w: ps.filter(p => !got.has(p.uid)).length }; }).filter(x => x.t);
+    return `<details class="zones"><summary>Ver por comuna</summary><table><thead><tr><th>Comuna o sector</th><th>Inscritos</th><th>Esperan</th></tr></thead><tbody>${zs.map(x => `<tr><td>${esc(x.z)}</td><td>${cell(x.t)}</td><td>${x.t < C.MIN_CELL ? '—' : cell(x.w)}</td></tr>`).join('')}</tbody></table><p class="muted small" style="margin:6px 0 0">Los grupos de menos de ${C.MIN_CELL} personas no se publican con su número exacto.</p></details>`;
   }
   function mapSvg(rows) {
     const POS = { Manizales: [248, 70, 'mid', 1], Pereira: [150, 150, 'end', 0], Cali: [84, 300, 'start', 0] };
@@ -275,21 +294,21 @@
     return `<section class="band soft" id="s-reactiva"><div class="wrap">
       <div class="sechead"><h2>${all.total ? `${pct} % de los comercios que recibieron apoyo${where} ya volvieron a vender` : 'Aún no hay respuestas sobre reactivación'}</h2><p class="muted">No basta con que el apoyo llegue: tiene que servir. Cada comerciante lo cuenta desde su WhatsApp después de recibir. Respondieron ${num(all.total)}.</p></div>
       <div class="big3"><div class="a"><b>${cell(all.si)}</b><span>volvieron a vender</span></div><div class="b"><b>${cell(all.medias)}</b><span>venden a medias</span></div><div class="c"><b>${cell(all.no)}</b><span>todavía no pueden vender</span></div></div>
-      ${C.CITIES.map(city => { const x = reopenStats(city); const w = v => (x.total ? v / x.total * 100 : 0); return `<div class="crow"><div class="cname">${esc(city)}</div>${x.total >= C.MIN_CELL ? `<div class="stack3" role="img" aria-label="${esc(city)}: ${x.si} de ${x.total} volvieron a vender"><i class="c" style="width:${w(x.si)}%"></i><i class="m" style="width:${w(x.medias)}%"></i><i class="n" style="width:${w(x.no)}%"></i></div><div class="cmeta"><span><b>${cell(x.si)}</b> volvieron</span><span><b>${cell(x.medias)}</b> a medias</span><span><b>${cell(x.no)}</b> todavía no</span><span>de <b>${x.total}</b> que respondieron</span></div>` : `<div class="cmeta" style="grid-column:auto">Menos de 5 respuestas: no se publica el detalle.</div>`}</div>`; }).join('')}
+      ${C.CITIES.map(city => { const x = reopenStats(city); const w = v => (x.total ? v / x.total * 100 : 0); return `<div class="crow"><div class="cname">${esc(city)}</div>${x.total >= C.MIN_CELL ? `<div class="stack3" role="img" aria-label="${esc(city)}: ${x.si} de ${x.total} volvieron a vender"><i class="c" style="width:${w(x.si)}%"></i><i class="m" style="width:${w(x.medias)}%"></i><i class="n" style="width:${w(x.no)}%"></i></div><div class="cmeta"><span><b>${cell(x.si)}</b> volvieron</span><span><b>${cell(x.medias)}</b> a medias</span><span><b>${cell(x.no)}</b> todavía no</span><span>de <b>${x.total}</b> que respondieron</span></div>` : `<div class="cmeta" style="grid-column:auto">Menos de 10 respuestas: no se publica el detalle.</div>`}</div>`; }).join('')}
     </div></section>`;
   }
   function entitiesSec() {
     const d = data();
     const live = d.dels.filter(x => x.status !== 'anulada' && inCity(x.city));
-    const ents = SOURCES_ALL.map(g => { const ds = live.filter(x => x.giver === g); return { g, n: ds.length, c: ds.filter(x => x.confirm === 'si').length }; }).filter(x => x.n).sort((a, b) => b.n - a.n);
+    const ents = SOURCES_ALL.map(g => { const ds = live.filter(x => x.giver === g); return { g, n: ds.length, c: ds.filter(x => x.confirm === 'si').length, dp: ds.filter(x => x.confirm === 'disputa').length, dec: S.city === 'Todas' ? S.declared[g] : 0 }; }).filter(x => x.n).sort((a, b) => b.n - a.n);
     const max = Math.max(1, ...ents.map(x => x.n));
     const types = C.SUPPORTS.map(s => ({ s, n: live.filter(x => x.support === s).length }));
     const city = S.city === 'Todas' ? '' : ` en ${S.city}`;
     return `<section class="band" id="s-entidades"><div class="wrap">
-      <div class="sechead"><h2>Cada fuente de apoyo muestra cuánto entregó${city} y cuánto le confirmaron</h2><p class="muted">Alcaldías, Gobierno, fundaciones y donantes privados. La parte verde es lo que quien recibió confirmó desde su WhatsApp; la clara está pendiente.</p></div>
+      <div class="sechead"><h2>Cada fuente de apoyo muestra cuánto entregó${city} y cuánto le confirmaron</h2><p class="muted">Alcaldías, Gobierno, fundaciones y donantes privados. La parte verde son entregas confirmadas con el código LLEGÓ que dicta quien recibe; la clara quedó sin confirmar. Las entregas en disputa no cuentan hasta que un funcionario las revisa.</p></div>
       <div class="two">
-        <div>${ents.map(x => { const small = x.n < C.MIN_CELL; return `<div class="erow"><b>${esc(x.g)}</b><span>${small ? 'menos de 5 entregas' : `${num(x.n)} entregas · ${Math.round(x.c / x.n * 100)} % confirmadas`}</span><div class="bar" style="width:${Math.max(4, x.n / max * 100)}%">${small ? '<i class="r" style="width:100%"></i>' : `<i class="c" style="width:${x.c / x.n * 100}%"></i><i class="r" style="width:${(x.n - x.c) / x.n * 100}%"></i>`}</div></div>`; }).join('') || '<p class="muted">Aún no hay entregas en esta ciudad.</p>'}</div>
-        <div><h3>Qué se entregó${city}</h3><div class="types">${types.map(t => `<div class="type">${ico(SUP_ICON[t.s], 28)}<b>${t.n && t.n < C.MIN_CELL ? 'menos de 5' : num(t.n)}</b><span>${esc(t.s)}</span></div>`).join('')}</div></div>
+        <div>${ents.map(x => { const small = x.n < C.MIN_CELL; return `<div class="erow"><b>${esc(x.g)}</b><span>${small ? `menos de ${C.MIN_CELL} entregas` : `${x.dec ? `${Math.min(100, Math.round(x.n / x.dec * 100))} % de lo declarado · ` : ''}${num(x.n)} entregas · ${Math.round(x.c / x.n * 100)} % confirmadas${x.dp ? ` · ${cell(x.dp)} en disputa` : ''}`}</span><div class="bar" style="width:${Math.max(4, x.n / max * 100)}%">${small ? '<i class="r" style="width:100%"></i>' : `<i class="c" style="width:${x.c / x.n * 100}%"></i><i class="r" style="width:${(x.n - x.c) / x.n * 100}%"></i>`}</div></div>`; }).join('') || '<p class="muted">Aún no hay entregas en esta ciudad.</p>'}</div>
+        <div><h3>Qué se entregó${city}</h3><div class="types">${types.map(t => `<div class="type">${ico(SUP_ICON[t.s], 28)}<b>${t.n && t.n < C.MIN_CELL ? `menos de ${C.MIN_CELL}` : num(t.n)}</b><span>${esc(t.s)}</span></div>`).join('')}</div></div>
       </div>
     </div></section>`;
   }
@@ -297,19 +316,22 @@
     const o = n.offer ? S.offers.find(x => x.id === n.offer) : null;
     return `<article class="need"><header><span class="dot">${ico(SUP_ICON[n.support] || 'store')}</span><div><b>${esc(tradeOf(n.activity))}</b><small>${esc(n.city)} · publicado ${when(n.date)}</small></div></header>
       <p class="ask">Necesita ${esc(n.label)} para volver a vender</p>
-      <div class="foot2">${o ? `<span class="tag ${o.stage >= 4 ? 'ok' : 'info'}">${ico(o.stage >= 4 ? 'check' : 'truck', 16)} ${esc(o.donor)} · ${STAGE_SHORT[o.stage].toLowerCase()}</span><button class="linkbtn" data-act="vtry" data-code="${esc(o.code)}" style="padding:4px 0;min-height:36px">${esc(o.code)}</button>` : act ? `<span class="tag warm">Sin donante todavía</span><button class="btn sm" data-act="donate" data-n="${esc(n.id)}">${ico('heart', 18)} Quiero donar esto</button>` : '<span class="tag warm">Sin donante todavía</span>'}</div></article>`;
+      <p class="evid">${ico('shield', 16)}<span>Verificada: ${(n.evidence || []).map(e => EVID_SHORT[e]).join(' + ')}</span></p>
+      <div class="foot2">${o ? `<span class="tag ${o.stage >= 4 ? 'ok' : 'info'}">${ico(o.stage >= 4 ? 'check' : 'truck', 16)} ${esc(o.donor)} · ${o.stage >= 4 ? 'confirmado con código LLEGÓ' : STAGE_SHORT[o.stage].toLowerCase()}</span><button class="linkbtn" data-act="vtry" data-code="${esc(o.code)}" style="padding:4px 0;min-height:36px">${esc(o.code)}</button>` : act ? `<span class="tag warm">Sin donante todavía</span><button class="btn sm" data-act="donate" data-n="${esc(n.id)}">${ico('heart', 18)} Quiero donar esto</button>` : '<span class="tag warm">Sin donante todavía</span>'}</div></article>`;
   }
   function muroSec() {
     const ns = S.needs.filter(n => inCity(n.city));
     const open = ns.filter(n => n.status === 'abierta'), taken = ns.filter(n => n.status === 'tomada' || n.status === 'entregada'), done = ns.filter(n => n.status === 'cubierta');
     const show = [...open, ...taken, ...done].slice(0, 6);
+    const pend = ns.filter(n => n.status === 'verificar').length;
     return `<section class="band soft" id="s-donar"><div class="wrap">
-      <div class="sechead"><h2>Lo que falta para que vuelvan a vender</h2><p class="muted">Los comercios publican lo que necesitan sin nombre, sin foto y sin barrio. Una empresa, una fundación o un vecino lo toma, y cualquiera puede seguir el aporte hasta que quien lo recibe confirma que le llegó.</p></div>
-      <p class="ncount"><span><b>${open.length}</b>esperan donante</span><span><b>${taken.length}</b>con donante, en camino</span><span><b>${done.length}</b>confirmadas por quien las recibió</span></p>
+      <div class="sechead"><h2>A qué se van los recursos: lo que falta para que vuelvan a vender</h2><p class="muted">Cada necesidad se publica solo después de que un funcionario revisa la evidencia: que la persona esté en un censo o listado, y una foto del daño o una visita en terreno. Se muestra lo necesario para vigilar: tipo de negocio, ciudad, qué necesita y quién lo dio. Nunca el nombre, la cédula, la foto ni el barrio.</p></div>
+      <p class="ncount"><span><b>${open.length}</b>verificadas, esperan donante</span><span><b>${taken.length}</b>con donante, en camino</span><span><b>${done.length}</b>confirmadas con código LLEGÓ</span><span><b>${pend}</b>en revisión de evidencia</span></p>
       <div class="needs">${show.map(n => needCard(n, true)).join('') || '<p class="muted">No hay necesidades publicadas en esta ciudad.</p>'}</div>
       <div class="row" style="margin-top:20px"><a class="btn" href="#punto">${ico('heart')} Ver todas y donar como fuente de apoyo</a><span class="muted small">Donar es gratis y no se manejan pagos en Llegó: se entrega en especie, en la bodega de la ciudad.</span></div>
     </div></section>`;
   }
+  const stTag = cf => (cf === 'si' ? ['ok', 'Confirmada con código LLEGÓ'] : cf === 'disputa' || cf === 'no' || cf === 'incompleto' ? ['bad', 'En disputa: quien recibió dice que no le llegó'] : ['warn', 'Sin confirmar']);
   function feedItems() {
     const out = [];
     for (const e of S.events) {
@@ -317,7 +339,7 @@
       if (e.type === 'entrega') {
         const del = S.deliveries.find(x => x.id === e.delivery);
         const cf = del ? del.confirm : null;
-        out.push({ k: e.id, live: true, icon: SUP_ICON[e.support] || 'box', cls: cf === 'si' ? 'ok' : cf ? 'bad' : '', title: `Se entregó ${SUP_ART[e.support] || 'un apoyo'} en ${e.city}`, meta: `${e.giver} · ${when(e.date)}`, tag: cf === 'si' ? ['ok', 'Confirmada por quien la recibió'] : cf ? ['bad', 'Quien recibió reportó un problema'] : ['warn', 'Falta que quien recibió confirme'], city: e.city });
+        out.push({ k: e.id, live: true, icon: SUP_ICON[e.support] || 'box', cls: cf === 'si' ? 'ok' : cf ? 'bad' : '', title: `Se entregó ${SUP_ART[e.support] || 'un apoyo'} en ${e.city}`, meta: `${e.giver} · ${when(e.date)}`, tag: stTag(cf), city: e.city });
       } else if (e.type === 'duplicado') {
         out.push({ k: e.id, live: true, icon: 'shield', cls: 'ok', title: `Se evitó entregar dos veces ${SUP_ART[e.support] || 'un apoyo'} en ${e.city}`, meta: `Registro único · ${when(e.date)}`, tag: ['ok', 'Duplicado evitado'], city: e.city });
       } else if (e.type === 'inscripcion') {
@@ -332,7 +354,7 @@
       }
     }
     const hist = S.deliveries.filter(x => x.historic && inCity(x.city)).sort((a, b) => b.date.localeCompare(a.date)).slice(0, 18);
-    for (const x of hist) out.push({ k: x.id, icon: SUP_ICON[x.support], cls: x.confirm === 'si' ? 'ok' : '', title: `Se entregó ${SUP_ART[x.support]} en ${x.city}`, meta: `${x.giver} · ${when(x.date)}`, tag: x.confirm === 'si' ? ['ok', 'Confirmada por quien la recibió'] : ['warn', 'Falta que quien recibió confirme'], city: x.city });
+    for (const x of hist) out.push({ k: x.id, icon: SUP_ICON[x.support], cls: x.confirm === 'si' ? 'ok' : x.confirm ? 'bad' : '', title: `Se entregó ${SUP_ART[x.support]} en ${x.city}`, meta: `${x.giver} · ${when(x.date)}`, tag: stTag(x.confirm), city: x.city });
     return out;
   }
   function feedSec() {
@@ -364,7 +386,7 @@
   }
   function ticket(del, own) {
     if (!del) return `<div class="ticket miss"><b>No encontramos ese código.</b><span>Si te lo dieron como constancia de un apoyo, puede ser falso. Repórtalo sin dar tu nombre.</span></div>`;
-    const st = del.confirm === 'si' ? 'Confirmada por quien la recibió' : del.confirm ? 'Con un problema reportado' : 'Falta que quien recibió confirme';
+    const st = del.status === 'anulada' ? 'Anulada por un funcionario' : stTag(del.confirm)[1];
     return `<div class="ticket"><span class="muted small">Constancia de entrega</span><span class="code">${esc(del.code)}</span>
       <dl><dt>Apoyo</dt><dd>${esc(del.support)}${own && del.amount ? ' · ' + esc(del.amount) : ''}</dd><dt>Entregó</dt><dd>${esc(del.giver)}</dd>${del.offer ? `<dt>Aporte</dt><dd>${esc(S.offers.find(o => o.id === del.offer)?.code || '')}</dd>` : ''}<dt>${own ? 'Lugar' : 'Ciudad'}</dt><dd>${esc(own ? `${del.place}, ${del.city}` : del.city)}</dd><dt>Fecha</dt><dd>${fdate(del.date)}</dd><dt>Estado</dt><dd>${esc(st)}</dd></dl>${del.offer && S.offers.find(o => o.id === del.offer) ? trail(S.offers.find(o => o.id === del.offer)) : ''}</div>`;
   }
@@ -407,26 +429,27 @@
   function publicJson() {
     const d = data();
     const base = C.publicAggregates(d.persons, d.dels, S.reports);
-    const c5 = n => (n > 0 && n < C.MIN_CELL ? '<5' : n);
+    const c5 = n => (n > 0 && n < C.MIN_CELL ? '<' + C.MIN_CELL : n);
     base.reactivacion = C.CITIES.map(city => { const x = reopenStats(city); return { ciudad: city, respondieron: c5(x.total), volvieron_a_vender: c5(x.si), a_medias: c5(x.medias), todavia_no: c5(x.no) }; });
     base.aportes_privados = STAGE_SHORT.map((st, i) => ({ estado: st, aportes: c5(S.offers.filter(o => o.stage === i).length) }));
-    base.necesidades = { publicadas: S.needs.length, sin_donante: c5(S.needs.filter(n => n.status === 'abierta').length) };
+    base.necesidades = { verificadas_y_publicadas: S.needs.filter(n => !['verificar', 'rechazada'].includes(n.status)).length, en_revision_de_evidencia: c5(S.needs.filter(n => n.status === 'verificar').length), sin_donante: c5(S.needs.filter(n => n.status === 'abierta').length) };
+    base.declarado_por_fuente = Object.entries(S.declared || {}).map(([fuente, declarado]) => ({ fuente, declarado: c5(declarado) }));
     return base;
   }
   function privacySec() {
     const json = JSON.stringify(publicJson(), null, 2);
     const rows = [
-      ['Ciudadanía', 'Cifras por ciudad, fuente y tipo de apoyo; reactivación; necesidades sin nombre; constancias y aportes sin nombre; estado de los reportes.', 'Sin registrarse'],
+      ['Ciudadanía', 'Cifras por ciudad, comuna, fuente y tipo de apoyo; % entregado y % confirmado de cada fuente; reactivación; necesidades verificadas sin nombre; constancias y aportes sin nombre; estado de los reportes.', 'Sin registrarse'],
       ['El comerciante', 'Solo su inscripción, sus apoyos y su constancia.', 'Desde su WhatsApp, después de autorizar el uso de sus datos'],
-      ['Fuente de apoyo', 'Las necesidades publicadas sin nombre. Al entregar: iniciales, sector y si la persona ya recibió ese apoyo.', 'Usuario de su alcaldía, entidad o empresa; cada consulta queda en la bitácora'],
-      ['Funcionarios', 'El registro completo, las alertas de duplicidad, los aportes detenidos y el texto de los reportes.', 'Solo por web, con usuario institucional; cada consulta queda en la bitácora']
+      ['Fuente de apoyo', 'Las necesidades verificadas, sin nombre. Al entregar: solo si la persona ya tiene un apoyo de ese tipo, sí o no, sin decir de quién.', 'Cuenta aprobada por un funcionario (NIT verificado para privados); cada consulta queda en la auditoría'],
+      ['Funcionarios', 'El registro completo, la evidencia de las necesidades, la lista de quienes siguen sin apoyo, las alertas, las disputas y el texto de los reportes.', 'Solo por web, con usuario institucional; cada consulta queda en la bitácora']
     ];
     return `<section class="band" id="s-datos"><div class="wrap">
       <div class="sechead"><h2>Esta página no muestra nombres ni cédulas, y lo comprobamos cada vez que carga</h2><p class="muted">Se publica lo que sirve para vigilar, nunca a la persona: Ley 1581 de 2012 de protección de datos y Ley 1712 de 2014 de transparencia.</p></div>
       <div class="promise">
         <div><b id="pv-ced">0</b><span>cédulas en esta página</span></div>
         <div><b id="pv-nom">0</b><span>nombres de personas en esta página</span></div>
-        <div><b id="pv-small">0</b><span>grupos de menos de 5 comercios publicados con su número exacto</span></div>
+        <div><b id="pv-small">0</b><span>grupos de menos de 10 personas publicados con su número exacto</span></div>
       </div>
       <h3>Cada quien ve solo lo que necesita</h3>
       <div class="scroll"><table class="stack"><thead><tr><th>Quién</th><th>Qué ve</th><th>Cómo entra</th></tr></thead><tbody>${rows.map(r => `<tr><td><b>${r[0]}</b></td><td>${r[1]}</td><td>${r[2]}</td></tr>`).join('')}</tbody></table></div>
@@ -445,7 +468,7 @@
   }
 
   // ---------- vista del comerciante ----------
-  const MENU = '¿Qué necesitas? Responde con el número:\n1 · Inscribirme\n2 · ¿En qué va mi apoyo?\n3 · Mi constancia\n4 · Reportar algo raro\n5 · Inscribir a un compañero';
+  const MENU = '¿Qué necesitas? Responde con el número:\n1 · Inscribirme\n2 · ¿En qué va mi apoyo?\n3 · Mi constancia\n4 · Reportar algo raro\n5 · Inscribir a un compañero\n6 · Esto no me llegó\n\nLlegó nunca te envía links ni te pide dinero.';
   function com() {
     const sms = S.chat.channel === 'sms';
     const q = quick();
@@ -474,8 +497,9 @@
         <ul class="how">
           <li>${ico('user')}<span><b>Se inscribe en dos minutos.</b> Escribe, o manda una nota de voz si se le dificulta escribir.</span></li>
           <li>${ico('merge')}<span><b>No se inscribe dos veces.</b> Si ya estaba en la lista de su alcaldía o de una fundación, el sistema lo reconoce.</span></li>
-          <li>${ico('check')}<span><b>Confirma lo que recibió.</b> Cuando le registran una entrega, el chat le pregunta si le llegó.</span></li>
-          <li>${ico('heart')}<span><b>Pide lo que le falta, sin mostrarse.</b> Si quiere, su necesidad sale en el muro de donaciones sin nombre ni foto.</span></li>
+          <li>${ico('check')}<span><b>Confirma con su código LLEGÓ.</b> Al recibir, le llega un código de un solo uso y se lo dice a quien entrega. Sin celular, usa su vale impreso.</span></li>
+          <li>${ico('heart')}<span><b>Pide lo que le falta, sin mostrarse.</b> Manda una foto del daño que solo ve el funcionario; verificada, su necesidad sale en el muro sin nombre ni foto.</span></li>
+          <li>${ico('alert')}<span><b>Reclama si no le llegó.</b> Si aparece una entrega que no recibió, responde 6 y queda en disputa.</span></li>
           <li>${ico('users')}<span><b>Un líder puede inscribir a otros.</b> La opción 5 sirve a las asociaciones de vendedores.</span></li>
         </ul>
         ${myNeeds()}
@@ -490,7 +514,7 @@
   function myNeeds() {
     const ns = S.needs.filter(n => n.mine && S.chat.rid && n.rid === S.chat.rid);
     if (!ns.length) return '';
-    return `<h2>Lo que pidió en el muro</h2>${ns.map(n => { const o = n.offer ? S.offers.find(x => x.id === n.offer) : null; return `<div class="mine"><p class="ask" style="margin:0 0 4px;font-weight:700">${esc(n.label)}</p><p class="muted small" style="margin:0">${o ? `Lo dona ${esc(o.donor)} · aporte ${esc(o.code)}` : 'Publicado sin su nombre. Esperando donante.'}</p>${o ? trail(o) : ''}</div>`; }).join('')}`;
+    return `<h2>Lo que pidió en el muro</h2>${ns.map(n => { const o = n.offer ? S.offers.find(x => x.id === n.offer) : null; return `<div class="mine"><p class="ask" style="margin:0 0 4px;font-weight:700">${esc(n.label)}</p><p class="muted small" style="margin:0">${o ? `Lo dona ${esc(o.donor)} · aporte ${esc(o.code)}` : n.status === 'verificar' ? (n.visitAsked ? 'Un funcionario lo visitará para verificar. Todavía no sale en el muro.' : 'Un funcionario está revisando su evidencia. Todavía no sale en el muro.') : n.status === 'rechazada' ? 'No se pudo verificar. Sigue en la lista de espera.' : 'Verificado y publicado sin su nombre. Esperando donante.'}</p>${o ? trail(o) : ''}</div>`; }).join('')}`;
   }
   function calcResult() {
     const k = S.calc, m = k.price - k.cost;
@@ -510,7 +534,7 @@
   const stripEmoji = s => String(s).replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\u{FE0F}]/gu, '').replace(/ {2,}/g, ' ');
   function bubble(m) {
     const t = S.chat.channel === 'sms' ? stripEmoji(m.text) : m.text;
-    const body = m.voice
+    const body = m.photo ? `<span class="phshot">${ico('image', 30)}<span>Foto del puesto</span></span><span class="tr">Solo la ve el funcionario que revisa tu caso.</span>` : m.voice
       ? `<span class="vn">${ico('play', 18)}<span class="wave">${Array.from({ length: 22 }, (_, i) => `<i style="height:${6 + ((i * 7 + m.text.length) % 15)}px"></i>`).join('')}</span>0:0${4 + (m.text.length % 5)}</span><span class="tr">Transcripción: «${esc(t)}»</span>`
       : esc(t).replace(/\n/g, '<br>');
     return `<div class="b ${m.from}">${body}<time>${hhmm(m.ts || Date.now())}</time></div>`;
@@ -519,7 +543,7 @@
     const st = S.chat.stage, d = S.chat.draft || {};
     if (st === 'new') return [['Hola', 'Hola']];
     if (st === 'consent') return [['Sí, autorizo', '1'], ['No', '2']];
-    if (st === 'menu') return [['Inscribirme', '1'], ['¿En qué va mi apoyo?', '2'], ['Mi constancia', '3'], ['Reportar algo raro', '4'], ['Inscribir a un compañero', '5']];
+    if (st === 'menu') return [['Inscribirme', '1'], ['¿En qué va mi apoyo?', '2'], ['Mi constancia', '3'], ['Reportar algo raro', '4'], ['Inscribir a un compañero', '5'], ...(pendingMine() ? [['Esto no me llegó', '6']] : [])];
     if (st === 'reg_id') return d.forOther ? [['Cédula de prueba del compañero', '9007654321']] : [['Mi cédula de prueba', DEMO_ID]];
     if (st === 'reg_near') return [['Sí, soy yo', '1'], ['No', '2']];
     if (st === 'reg_name') return d.forOther ? [['Jhon Fredy Angulo Caicedo', 'Jhon Fredy Angulo Caicedo']] : [['Rosa Elvira Cardona Muñoz', 'Rosa Elvira Cardona Muñoz']];
@@ -529,15 +553,17 @@
     if (st === 'reg_dmg') return C.DAMAGE.map((x, i) => [x, String(i + 1)]);
     if (st === 'confirm') return [['Sí, me llegó completo', '1'], ['No me llegó', '2'], ['Llegó incompleto', '3']];
     if (st === 'reg_wall') return [['Sí, publicar sin mi nombre', '1'], ['No, gracias', '2']];
+    if (st === 'reg_photo') return [['Enviar foto del puesto', 'foto'], ['No tengo foto', '2']];
     if (st === 'reopen') return [['Ya volví a vender', '1'], ['Vendo a medias', '2'], ['Todavía no puedo', '3']];
     if (st === 'report') return [['Me cobraron por el kit', 'En la entrega me pidieron cinco mil pesos por el kit']];
     return [];
   }
+  const pendingMine = () => { const p = myPerson(); return p ? data().dels.filter(x => x.uid === p.uid && x.status !== 'anulada' && !x.confirm).pop() : null; };
   const bot = text => S.chat.msgs.push({ from: 'bot', text, ts: Date.now() });
   function say(raw, voiced) {
     const text = String(raw || '').trim();
     if (!text) return;
-    S.chat.msgs.push({ from: 'me', text, voice: !!voiced, ts: Date.now() });
+    S.chat.msgs.push({ from: 'me', text, voice: !!voiced, photo: S.chat.stage === 'reg_photo' && /foto/i.test(text), ts: Date.now() });
     respond(text);
     touch(); render();
     const inp = $('#chatin'); if (inp && !voiced && matchMedia('(min-width: 900px)').matches) inp.focus({ preventScroll: true });
@@ -553,6 +579,7 @@
     const n = text.replace(/\D/g, '');
     const yes = lc === '1' || lc.startsWith('si');
     if (['hola', 'menu', '0', 'inicio'].includes(lc) && !['new', 'consent'].includes(c.stage)) { c.stage = 'menu'; bot(MENU); return; }
+    if (/no me llego|no llego/.test(lc) && !['new', 'consent'].includes(c.stage)) return menuChoice('6');
     switch (c.stage) {
       case 'new':
         bot('Hola, soy Llegó, el canal para seguir los apoyos de reactivación después del sismo.\n\nAntes de seguir: usamos tus datos solo para inscribirte y seguir tu apoyo (Ley 1581 de 2012). Nunca publicamos tu nombre ni tu cédula.\n\n¿Autorizas? Responde 1 para sí o 2 para no.');
@@ -614,10 +641,19 @@
       case 'reg_wall': {
         const w = c.draft.wall;
         if (yes && w) {
-          const nd = { id: 'N' + (S.needs.length + 1) + 'W' + String(Date.now()).slice(-4), rid: c.rid, city: w.city, activity: w.activity, support: w.support, label: w.label, date: today(), status: 'abierta', offer: null, mine: true, live: true };
+          const p = personOfRid(c.rid);
+          const ev = p && p.sources.some(x => C.SOURCES[x]?.kind === 'censo') ? ['censo'] : p && p.sources.some(x => C.SOURCES[x]?.kind === 'privado') ? ['lista'] : [];
+          const nd = { id: 'N' + (S.needs.length + 1) + 'W' + String(Date.now()).slice(-4), rid: c.rid, city: w.city, activity: w.activity, support: w.support, label: w.label, date: today(), status: 'verificar', offer: null, mine: true, live: true, evidence: ev };
           S.needs.unshift(nd);
-          bot('Listo, quedó publicada sin tu nombre. Te aviso por aquí cuando alguien la tome y cada vez que tu aporte avance.');
+          bot('Para publicarla necesitamos una prueba de lo que pasó: manda una foto de cómo quedó tu puesto o tu mercancía.\nSolo la ve el funcionario que revisa tu caso. Nunca se publica.\n\nSi no tienes foto, responde 2 y un funcionario te visita.');
+          c.draft = { need: nd.id }; c.stage = 'reg_photo'; return;
         } else bot('Entendido, no la publicamos. Igual sigues en la lista de espera de tu ciudad.');
+        c.draft = {}; c.stage = 'menu'; bot(MENU); return;
+      }
+      case 'reg_photo': {
+        const nd = S.needs.find(x => x.id === c.draft.need);
+        if (nd) { if (/foto/.test(lc)) nd.photo = true; else nd.visitAsked = true; }
+        bot(nd && nd.photo ? 'Recibimos tu foto. Un funcionario la revisa junto con tu registro y, si todo está bien, tu necesidad sale en el muro sin tu nombre. Te aviso por aquí.' : 'Listo. Un funcionario te contactará para visitarte en tu puesto. Después de la visita, tu necesidad sale en el muro sin tu nombre.');
         c.draft = {}; c.stage = 'menu'; bot(MENU); return;
       }
       case 'reopen': {
@@ -633,7 +669,7 @@
         const del = S.deliveries.find(x => x.id === c.pending);
         const v = lc[0] === '1' || lc.startsWith('si') ? 'si' : lc[0] === '2' ? 'no' : lc[0] === '3' ? 'incompleto' : null;
         if (!v || !del) { bot('Responde 1, 2 o 3.'); return; }
-        del.confirm = v;
+        del.confirm = v === 'si' ? 'si' : 'disputa';
         const off = del.offer ? S.offers.find(o => o.id === del.offer) : null;
         if (off && v === 'si') { off.stage = 4; off.hist.push({ s: 4, date: today() }); const nd = S.needs.find(x => x.id === off.need); if (nd) nd.status = 'cubierta'; }
         if (v === 'si') {
@@ -663,7 +699,7 @@
       const ds = data().dels.filter(d => d.uid === p.uid);
       const lines = [`Seguimiento ${track(p)}`, '✓ Inscripción recibida', `✓ En el registro único (${p.sources.length} lista${p.sources.length > 1 ? 's' : ''})`];
       if (!ds.length) lines.push(`… Sin apoyos entregados todavía. Estás en la lista de espera de ${p.city}.`);
-      ds.forEach(d => lines.push(`✓ ${d.support}, ${d.giver}, ${fdate(d.date)}: ${d.confirm === 'si' ? 'confirmado por ti' : d.confirm ? 'en revisión' : 'falta tu confirmación'}`));
+      ds.forEach(d => lines.push(`${d.confirm === 'si' ? '✓' : '·'} ${d.support}, ${fdate(d.date)}: ${d.status === 'anulada' ? 'anulada por un funcionario' : d.confirm === 'si' ? 'confirmada con tu código' : d.confirm === 'disputa' ? 'en disputa, la revisa un funcionario' : 'sin confirmar. Si no te llegó, responde 6'}`));
       bot(lines.join('\n'));
       if (ds.length) step('consulta');
       bot(MENU); return;
@@ -674,6 +710,15 @@
       bot(MENU); return;
     }
     if (k === '4') { bot('Cuéntanos qué pasó. Puedes escribir o mandar una nota de voz. No hace falta tu nombre.'); c.stage = 'report'; return; }
+    if (k === '6') {
+      const del = pendingMine();
+      if (!del) { bot('No tienes entregas sin confirmar. Si te piden un código fuera del momento de la entrega, no lo des: repórtalo con la opción 4.'); bot(MENU); return; }
+      const real = S.deliveries.find(x => x.id === del.id);
+      real.confirm = 'disputa';
+      const r = newReport({ city: real.city, zone: real.place, category: 'Dicen que me entregaron y no me llegó', source: 'Comerciante, desde WhatsApp', text: `El comerciante dice que no recibió la entrega ${real.code}.`, delivery: real.id });
+      bot(`Entendido. La entrega ${real.code} (${real.support}, ${fdate(real.date)}) queda en disputa y sale del conteo público hasta que un funcionario la revise. Reporte ${r.code}.\nOjo: negar una entrega no habilita recibir otra igual.`);
+      bot(MENU); return;
+    }
     bot(MENU);
   }
 
@@ -686,7 +731,7 @@
       <div>
         <p class="kicker">Fuente de apoyo · alcaldías, Gobierno, empresas y donantes</p>
         <h1>Antes de entregar, consulta la cédula</h1>
-        <div class="where"><span>${ico('building')} ${esc(P.giver)}</span><span>${ico('pin')} ${esc(P.place)}</span><button class="btn ghost sm" data-act="place">Cambiar</button></div>
+        <div class="where"><span>${ico('building')} ${esc(P.giver)} <span class="tag ok" title="${C.GIVERS.includes(P.giver) ? 'Cuenta institucional aprobada por un funcionario' : 'NIT verificado en el RUES y cuenta aprobada por un funcionario'}">${ico('check', 14)} ${C.GIVERS.includes(P.giver) ? 'Cuenta institucional' : 'NIT verificado'}</span></span><span>${ico('pin')} ${esc(P.place)}</span><button class="btn ghost sm" data-act="place">Cambiar</button></div>
         <p class="stepl"><i>1</i>¿Qué vas a entregar?</p>
         <div class="opts" role="group" aria-label="Tipo de apoyo">${C.SUPPORTS.map(s => `<button data-act="support" data-s="${esc(s)}" aria-pressed="${P.support === s}">${ico(SUP_ICON[s], 28)}${esc(SUP_SHORT[s])}</button>`).join('')}</div>
         <p class="stepl"><i>2</i>Cédula de quien recibe</p>
@@ -697,8 +742,8 @@
       <aside class="aside">
         <div class="stat2"><div><b>${tdy.length}</b><span>entregas hoy de ${esc(P.giver)}</span></div><div><b>${dupT}</b><span>duplicados evitados hoy</span></div></div>
         ${logistics()}
-        <div><h3>Entregas de hoy</h3>${tdy.length ? `<ul class="list">${tdy.slice().reverse().map(x => { const p = personOfRid(x.rid); return `<li>${ico(SUP_ICON[x.support])}<div><b>${esc(initials(p?.name))}</b><small>${esc(x.support)} · ${esc(x.code)}</small></div><span class="tag ${x.confirm === 'si' ? 'ok' : x.confirm ? 'bad' : 'warn'}">${x.confirm === 'si' ? 'Confirmada' : x.confirm ? 'Con problema' : 'Por confirmar'}</span></li>`; }).join('')}</ul>` : '<p class="muted">Aún no has registrado entregas hoy.</p>'}</div>
-        <div class="note">${ico('eye')}<span>Aquí solo ves iniciales, sector y si la persona ya recibió. Cada consulta queda en una bitácora que revisan los funcionarios.</span></div>
+        <div><h3>Entregas de hoy</h3>${tdy.length ? `<ul class="list">${tdy.slice().reverse().map(x => { const p = personOfRid(x.rid); return `<li>${ico(SUP_ICON[x.support])}<div><b class="mono">${esc(mask(p?.id || ''))}</b><small>${esc(x.support)} · ${esc(x.code)}</small></div><span class="tag ${x.confirm === 'si' ? 'ok' : x.confirm ? 'bad' : 'warn'}">${x.confirm === 'si' ? 'Confirmada' : x.confirm ? 'Con problema' : 'Por confirmar'}</span></li>`; }).join('')}</ul>` : '<p class="muted">Aún no has registrado entregas hoy.</p>'}</div>
+        <div class="note">${ico('eye')}<span>Solo ves si ya tiene un apoyo de este tipo: sí o no. Nunca de quién ni datos de la persona. Tú decides a quién entregas; el sistema solo advierte duplicidades. Cada consulta queda en la auditoría que revisan los funcionarios.</span></div>
       </aside>
     </div></section>
     ${needsBoard()}`;
@@ -761,24 +806,36 @@
   function who(p) { return `<div class="who"><b>${esc(initials(p.name))}</b><span>${esc(p.city)} · ${esc(p.zone)} · ${esc(p.activity)}</span><small>Está en: ${p.sources.map(esc).join(' · ')}</small></div>`; }
   function resultCard() {
     const R = S.point.result;
-    if (!R) return `<div class="result idle"><p style="margin:0">Aquí verás si la persona puede recibir, si ya recibió o si no está en ninguna lista.</p></div>`;
+    if (!R) return `<div class="result idle"><p style="margin:0">Aquí verás solo si la persona ya tiene un apoyo de este tipo: sí o no. Nunca de quién ni sus datos.</p></div>`;
     const d = data();
-    if (R.kind === 'done') {
-      const p = d.byUid[R.uid], del = S.deliveries.find(x => x.id === R.id);
-      return `<div class="result ok"><span class="big">${ico('check', 34)}</span><h2>Entrega registrada</h2>${p ? who(p) : ''}<p>${esc(del?.support)} · ${esc(del?.amount)} · constancia <b>${esc(del?.code)}</b>. Ya cuenta en la página pública, sin datos personales.</p>${R.notified ? `<p>Le llegó un WhatsApp para que confirme que lo recibió.</p><a class="btn" href="#comerciante">${ico('chat')} Ver el chat del comerciante</a>` : '<p class="muted" style="margin:0">La persona confirmará desde su WhatsApp.</p>'}</div>`;
+    const del = R.id ? S.deliveries.find(x => x.id === R.id) : null;
+    const reg = c => `<p class="regline">${ico('shield', 18)}<span>Cédula ${esc(mask(c))} · está en el registro único</span></p>`;
+    if (R.kind === 'code' && del) {
+      return `<div class="result code"><span class="big">${ico('lock', 32)}</span><h2>Pídele el código LLEGÓ</h2>
+        <p>Le acaba de llegar por ${R.notified ? 'WhatsApp' : 'SMS o WhatsApp'} un código de un solo uso. Si no tiene celular, está en el vale impreso que le dio el funcionario.</p>
+        <form class="ced" data-form="otp"><label class="sr" for="otpin">Código LLEGÓ</label><input id="otpin" name="otp" inputmode="numeric" maxlength="4" autocomplete="off" placeholder="4 dígitos" autofocus><button class="btn">${ico('check')} Confirmar entrega</button></form>
+        ${R.err ? `<p class="errline">${ico('x', 18)} Ese código no coincide. Pídeselo otra vez; nunca lo pidas antes ni después de la entrega.</p>` : ''}
+        <p class="try">Para probar, el comerciante dicta: <button data-act="otptry" data-c="${esc(del.otp)}">${esc(del.otp)}</button></p>
+        <button class="linkbtn" data-act="nocode">No tiene el código: registrar sin confirmar</button>
+        <p class="muted small" style="margin:4px 0 0">Sin señal tampoco se puede validar: la entrega queda sin confirmar y se cruza al sincronizar.</p></div>`;
     }
-    if (R.kind === 'none') return `<div class="result warn"><span class="big">${ico('user', 32)}</span><h2>No está en ninguna lista</h2><p>La cédula ${esc(mask(R.ced))} no aparece en los censos de las alcaldías ni en las listas de fundaciones.</p><p>Puedes inscribirla aquí mismo, con su autorización.</p><button class="btn" data-act="quickreg" data-ced="${esc(R.ced)}">${ico('plus')} Inscribir aquí</button></div>`;
-    if (R.kind === 'near') return `<div class="result warn"><span class="big">${ico('search', 32)}</span><h2>¿Quisiste decir…?</h2><p>No hay una coincidencia exacta, pero sí cédulas a un dígito de distancia. Suele ser un error de digitación.</p>${R.candidates.map(p => `<button class="pick" data-act="lookup" data-ced="${esc(p.id)}"><b>${esc(initials(p.name))}</b><span class="mono">${p.ids.map(x => diffId(x, R.ced)).join(' · ')}</span><small>${esc(p.city)} · ${esc(p.zone)} · ${esc(p.activity)}</small></button>`).join('')}</div>`;
+    if (R.kind === 'done' && del) {
+      const ok = del.confirm === 'si';
+      return `<div class="result ${ok ? 'ok' : 'warn'}"><span class="big">${ico(ok ? 'check' : 'clock', 34)}</span><h2>${ok ? 'Entrega confirmada: LLEGÓ' : 'Entrega registrada sin confirmar'}</h2>${reg(personOfRid(del.rid)?.id || '')}
+        <p>${esc(del.support)} · ${esc(del.amount)} · constancia <b>${esc(del.code)}</b>. ${ok ? 'Cuenta como entregada y confirmada en la página pública, sin datos personales.' : 'Cuenta como entregada pero no como confirmada, y baja tu porcentaje de confirmación. Se puede confirmar después.'}</p>
+        ${R.notified ? `<a class="btn" href="#comerciante">${ico('chat')} Ver el chat del comerciante</a>` : ''}</div>`;
+    }
+    if (R.kind === 'none') return `<div class="result warn"><span class="big">${ico('user', 32)}</span><h2>No está en el registro</h2><p>La cédula ${esc(mask(R.ced))} no aparece en los censos de las alcaldías ni en las listas de fundaciones. Revisa la cédula física.</p><p>Puedes pedir su registro aquí mismo, con su autorización: un funcionario lo valida.</p><button class="btn" data-act="quickreg" data-ced="${esc(R.ced)}">${ico('plus')} Pedir registro</button></div>`;
+    if (R.kind === 'near') return `<div class="result warn"><span class="big">${ico('search', 32)}</span><h2>Revisa la cédula física</h2><p style="margin:0">No hay una coincidencia exacta, pero sí una cédula registrada a un dígito de distancia. Suele ser un error al digitar: compara con el documento y vuelve a escribirla.</p></div>`;
     const p = d.byUid[R.uid];
     if (!p) return '';
     const chk = C.checkDelivery(d.dels, p.uid, S.point.support, S.rule);
-    const prev = chk.prev.map(x => `<li>${ico(SUP_ICON[x.support])}<span>${esc(x.support)} · ${esc(x.giver)} · ${fdate(x.date)}</span></li>`).join('');
-    if (chk.level === 'block') return `<div class="result bad"><span class="big">${ico('x', 34)}</span><h2>Ya recibió ${S.rule === 'any' ? 'un apoyo' : esc(S.point.support.toLowerCase())}</h2>${who(p)}<ul class="prev">${prev}</ul><p style="margin:0"><b>No se puede entregar otra vez.</b> Quedó registrado como duplicado evitado. Si crees que es un error, coordinación lo revisa.</p></div>`;
+    const what = S.rule === 'any' ? 'un apoyo' : `${SUP_SHORT[S.point.support].toLowerCase()}`;
+    if (chk.level === 'block') return `<div class="result bad"><span class="big">${ico('x', 34)}</span><h2>Sí: ya tiene ${esc(what)}</h2>${reg(p.id)}<p style="margin:0"><b>No se puede entregar otra vez.</b> Quedó registrado como duplicado evitado. No te decimos de quién ni cuándo; si crees que es un error, un funcionario lo revisa.</p></div>`;
     const off = S.point.offer ? S.offers.find(o => o.id === S.point.offer) : null;
     const offN = off ? S.needs.find(x => x.id === off.need) : null;
     const hint = off && offN && d.ridToUid[offN.rid] === p.uid ? `<p class="note" style="margin:0 0 14px">${ico('heart', 18)}<span>Entregas el aporte <b>${esc(off.code)}</b> de ${esc(off.donor)}: ${esc(off.label)}.</span></p>` : '';
-    if (chk.level === 'warn') return `<div class="result warn"><span class="big">${ico('alert', 32)}</span><h2>Puede recibir, pero ya tiene otros apoyos</h2>${who(p)}<ul class="prev">${prev}</ul>${hint}<button class="btn" data-act="deliver" data-u="${p.uid}">${ico('check')} Registrar entrega</button></div>`;
-    return `<div class="result ok"><span class="big">${ico('check', 34)}</span><h2>No ha recibido nada. Puede entregar</h2>${who(p)}${hint}<button class="btn" data-act="deliver" data-u="${p.uid}">${ico('check')} Registrar entrega de ${esc(SUP_SHORT[S.point.support].toLowerCase())}</button><p class="muted small" style="margin:12px 0 0">Al registrar, le llega un WhatsApp para que confirme que lo recibió.</p></div>`;
+    return `<div class="result ok"><span class="big">${ico('check', 34)}</span><h2>No: no tiene ${esc(what)}. Puede recibir</h2>${reg(p.id)}${hint}<button class="btn" data-act="deliver" data-u="${p.uid}">${ico('check')} Entregar y pedir el código</button><p class="muted small" style="margin:12px 0 0">Pídele la cédula física. Al tocar el botón, le llega un código de un solo uso para confirmar.</p></div>`;
   }
   function lookup(ced) {
     const P = S.point; P.ced = C.digits(ced);
@@ -806,21 +863,43 @@
     const off = P.offer ? S.offers.find(o => o.id === P.offer) : null;
     const offN = off ? S.needs.find(x => x.id === off.need) : null;
     const linked = off && offN && data().ridToUid[offN.rid] === uid;
-    S.deliveries.push({ id, code, rid: p.records[0], support: P.support, giver: linked ? off.donor : P.giver, city: p.city, date: today(), place: P.place, amount: linked ? off.label : AMOUNTS[P.support], confirm: null, status: 'entregada', offer: linked ? off.id : undefined });
+    const del = { id, code, otp: otp(), rid: p.records[0], support: P.support, giver: linked ? off.donor : P.giver, city: p.city, date: today(), place: P.place, amount: linked ? off.label : AMOUNTS[P.support], confirm: null, status: 'entregada', offer: linked ? off.id : undefined };
+    S.deliveries.push(del);
     if (linked) { off.stage = 3; off.hist.push({ s: 3, date: today() }); off.delivery = id; offN.status = 'entregada'; }
     P.offer = null;
-    log('entrega', { city: p.city, support: P.support, giver: linked ? off.donor : P.giver, delivery: id });
+    log('entrega', { city: p.city, support: P.support, giver: del.giver, delivery: id });
     step('entrega');
     const mine = myPerson();
     const notified = !!(mine && mine.uid === uid);
     if (notified) {
-      bot(`Se registró una entrega a tu nombre:\n${P.support} (${linked ? off.label : AMOUNTS[P.support]})\nEntregó: ${linked ? off.donor : P.giver}\nLugar: ${P.place}, ${fdate(today())}\n\n¿Te llegó?\n1 · Sí, completo\n2 · No me llegó\n3 · Llegó incompleto`);
-      S.chat.stage = 'confirm'; S.chat.pending = id; S.unread = true;
+      bot(`Te están entregando ${del.support} (${del.amount}) de ${del.giver} en ${P.place}.\n\nTu código LLEGÓ es ${del.otp}.\nDíselo solo a quien te entrega, en este momento. Es tu confirmación.\n\nLlegó nunca te pide dinero ni te envía links.`);
+      S.unread = true;
     }
-    P.result = { kind: 'done', id, uid, notified };
+    P.result = { kind: 'code', id, uid, notified };
     P.ced = '';
     touch(); render();
-    toast(notified ? `Le llegó un WhatsApp a ${first(p.name)} para confirmar` : 'Entrega registrada', notified ? ['Ver chat', 'comerciante'] : null);
+    toast(notified ? `Le llegó el código LLEGÓ a ${first(p.name)}` : 'Le llegó el código por SMS', notified ? ['Ver chat', 'comerciante'] : null);
+  }
+  function closeDelivery(ok) {
+    const P = S.point, R = P.result, del = R && S.deliveries.find(x => x.id === R.id);
+    if (!del) return;
+    const off = del.offer ? S.offers.find(o => o.id === del.offer) : null;
+    const mineNow = R.notified;
+    if (ok) {
+      del.confirm = 'si';
+      if (off) { off.stage = 4; off.hist.push({ s: 4, date: today() }); const nd = S.needs.find(x => x.id === off.need); if (nd) nd.status = 'cubierta'; }
+      step('consulta');
+      if (mineNow) {
+        bot(`Quedó confirmada tu entrega. Constancia ${del.code}.${off ? `\nLe contamos a ${off.donor} que te llegó, sin decirle quién eres.` : ''}\n\nUna pregunta (te la volveremos a hacer en 15 días): ¿ya volviste a vender?\n1 · Sí\n2 · A medias\n3 · Todavía no`);
+        S.chat.stage = 'reopen'; S.chat.pending = del.id; S.unread = true;
+      }
+    } else if (mineNow) {
+      bot(`Se registró una entrega a tu nombre sin tu código: ${del.support}, ${fdate(del.date)}, constancia ${del.code}.\nSi no te llegó, responde 6 y queda en disputa.`);
+      S.unread = true;
+    }
+    P.result = { kind: 'done', id: del.id, uid: R.uid, notified: mineNow };
+    touch(); render();
+    toast(ok ? 'Entrega confirmada con código LLEGÓ' : 'Entrega registrada sin confirmar');
   }
 
   // ---------- vista de coordinación ----------
@@ -836,6 +915,8 @@
     const open = S.reports.filter(r => r.status !== 'Resuelto').length;
     const stale = S.offers.filter(o => o.stage < 3 && daysSince(o.hist[o.hist.length - 1].date) > 2);
     const dups = S.events.filter(e => e.type === 'duplicado');
+    const dispN = d.dels.filter(x => x.confirm === 'disputa' && x.status !== 'anulada').length;
+    const pendN = S.needs.filter(n => n.status === 'verificar').length;
     const toValidate = channel.filter(r => { const p = personOfRid(r.rid); return p && p.sources.length === 1 && !r.valid; });
     return `<section class="band"><div class="wrap">
       <p class="kicker">Vista de funcionarios públicos · solo por web, con usuario institucional y bitácora</p>
@@ -846,10 +927,11 @@
         <div class="hl"><b>${num(d.persons.length)}</b><span>personas únicas</span></div>
         <div><b>${num(multi.length)}</b><span>estaban en más de una lista</span></div>
         <div><b>${num(d.review.length)}</b><span>casos por revisar</span></div>
-        <div><b>${num(open + dups.length + stale.length)}</b><span>alertas abiertas</span></div>
+        <div><b>${num(open + dups.length + stale.length + dispN)}</b><span>alertas abiertas</span></div>
+        <div><b>${num(pendN)}</b><span>necesidades por verificar</span></div>
       </div>
     </div></section>
-    <nav class="subnav" aria-label="Secciones de coordinación">${[['c-listas', 'Listas'], ['c-revisar', `Por revisar (${d.review.length})`], ['c-reportes', `Alertas (${open + dups.length + stale.length})`], ['c-aportes', 'Aportes'], ['c-calidad', 'Calidad del cruce'], ['c-regla', 'Regla y bitácora']].map(x => `<button data-act="jump" data-to="${x[0]}">${x[1]}</button>`).join('')}</nav>
+    <nav class="subnav" aria-label="Secciones de coordinación">${[['c-listas', 'Listas'], ['c-verificar', `Evidencias (${pendN})`], ['c-sinapoyo', 'Sin apoyo'], ['c-revisar', `Por revisar (${d.review.length})`], ['c-reportes', `Alertas (${open + dups.length + stale.length + dispN})`], ['c-aportes', 'Aportes'], ['c-calidad', 'Calidad del cruce'], ['c-regla', 'Regla y bitácora']].map(x => `<button data-act="jump" data-to="${x[0]}">${x[1]}</button>`).join('')}</nav>
     <section class="band" id="c-listas"><div class="wrap two">
       <div><h2>Listas que se cruzan</h2>${Object.entries(bySource).map(([s, n]) => `<div class="srow"><span>${esc(s)}</span><b>${n}</b><div class="bar"><i style="width:${n / maxS * 100}%"></i></div></div>`).join('')}
         <h3 style="margin-top:28px">Últimas inscripciones por canal</h3>${channel.length ? `<ul class="list">${channel.slice(0, 5).map(r => { const p = personOfRid(r.rid); return `<li>${ico(r.source.includes('WhatsApp') ? 'chat' : 'box')}<div><b>${esc(r.name)}</b><small>${esc(r.city)} · ${esc(r.zone)} · ${esc(r.source)}</small></div>${p && p.sources.length > 1 ? '<span class="tag info">Ya estaba en otra lista</span>' : r.valid ? '<span class="tag ok">Validada</span>' : `<button class="btn ghost sm" data-act="validate" data-r="${esc(r.rid)}">Validar</button>`}</li>`; }).join('')}</ul>${toValidate.length ? `<p class="muted small">Quien no aparece en ningún censo se valida con la alcaldía antes de recibir un apoyo público.</p>` : ''}` : '<p class="muted">Aún no hay inscripciones por WhatsApp en esta demo.</p>'}
@@ -861,6 +943,7 @@
         <div class="scroll"><table class="stack"><thead><tr><th>Lista A</th><th>Lista B</th><th>Por qué es la misma persona</th></tr></thead><tbody>${examples.map(m => { const a = recs[m.a], b = recs[m.b]; return `<tr><td><b>${esc(a.name)}</b><br><small class="mono">${diffId(a.id, b.id)}</small><br><small>${esc(a.source)}</small></td><td><b>${esc(b.name)}</b><br><small class="mono">${diffId(b.id, a.id)}</small><br><small>${esc(b.source)}</small></td><td>${esc(m.why)}</td></tr>`; }).join('')}</tbody></table></div>
       </div>
     </div></section>
+    ${verifySec()}${waitingSec()}
     <section class="band soft" id="c-revisar"><div class="wrap">
       <div class="sechead"><h2>Lo dudoso no se une solo: lo decide una persona</h2><p class="muted">Cédulas casi iguales con nombres parecidos. El sistema no adivina.</p></div>
       ${d.review.length ? d.review.slice(0, 6).map(x => { const a = recs[x.a], b = recs[x.b]; return `<div class="pair"><div><b>${esc(a.name)}</b><small class="mono">${diffId(a.id, b.id)}</small><small>${esc(a.source)} · ${esc(a.city)}</small></div><div><b>${esc(b.name)}</b><small class="mono">${diffId(b.id, a.id)}</small><small>${esc(b.source)} · ${esc(b.city)}</small></div><p class="muted">${esc(x.why)}</p><div class="row"><button class="btn sm" data-act="decide" data-a="${x.a}" data-b="${x.b}" data-same="1">${ico('merge', 18)} Es la misma persona</button><button class="btn ghost sm" data-act="decide" data-a="${x.a}" data-b="${x.b}" data-same="0">Son personas distintas</button></div></div>`; }).join('') : `<div class="note">${ico('check')}<span>No hay casos pendientes.</span></div>`}
@@ -868,7 +951,8 @@
     <section class="band" id="c-reportes"><div class="wrap">
       <div class="sechead"><h2>Alertas de duplicidad e irregularidades</h2><p class="muted">Las alertas de entregas dobles salen del registro único. Los reportes llegan del WhatsApp, de la página pública o cuando un comerciante responde que no recibió. Solo los funcionarios ven el texto.</p></div>
       ${dups.length ? `<h3>Entregas dobles evitadas</h3><ul class="list" style="margin-bottom:24px">${dups.slice(0, 6).map(e => `<li>${ico('shield')}<div><b>Se intentó entregar ${esc(SUP_ART[e.support] || 'un apoyo')} a alguien que ya lo tenía</b><small>${esc(e.city)} · ${when(e.date)}</small></div><span class="tag ok">Evitada</span></li>`).join('')}</ul>` : ''}
-      <h3>Reportes ciudadanos</h3>
+      ${disputeList()}${auditAlerts()}
+      <h3>Reportes ciudadanos</h3>${reportsByZone()}
       ${S.reports.length ? S.reports.map(r => `<article class="rep"><header><b>${esc(r.code)}</b><span class="tag ${r.status === 'Resuelto' ? 'ok' : r.status === 'Recibido' ? 'warn' : 'info'}">${esc(r.status)}</span><span class="muted small">${esc(r.category)} · ${esc(r.city)} · ${esc(r.source)} · ${fdate(r.date)}</span></header>${r.text ? `<p style="margin:0">${esc(r.text)}</p>` : ''}${r.status !== 'Resuelto' ? `<div class="row"><button class="btn ghost sm" data-act="advance" data-id="${esc(r.id)}">Pasar a «${RSTATES[RSTATES.indexOf(r.status) + 1]}»</button></div>` : ''}</article>`).join('') : `<p class="muted">Aún no hay reportes. Prueba «Reportar algo raro» en la página pública o la opción 4 del WhatsApp.</p>`}
     </div></section>
     <section class="band soft" id="c-aportes"><div class="wrap">
@@ -881,9 +965,52 @@
       <div><h2>Regla de duplicidad</h2><p class="muted">La entidad decide qué cuenta como recibir doble. El sistema aplica la misma regla en las tres ciudades.</p>
         <div class="seg" role="group" aria-label="Regla de duplicidad"><button data-act="rule" data-r="same" aria-pressed="${S.rule === 'same'}">El mismo tipo de apoyo</button><button data-act="rule" data-r="any" aria-pressed="${S.rule === 'any'}">Cualquier apoyo</button></div>
         <p>${S.rule === 'same' ? 'Una persona puede recibir un kit de una entidad y capital semilla de otra, pero no dos kits.' : 'Una persona solo puede recibir un apoyo, venga de donde venga.'}</p></div>
-      <div><h2>Bitácora de consultas</h2><p class="muted">Cada vez que alguien consulta una cédula queda registrado quién, dónde y cuándo.</p>
+      <div><h2>Auditoría de consultas</h2><p class="muted">Cada vez que una fuente consulta una cédula queda registrado quién, dónde y cuándo. Solo un funcionario puede cambiar el celular de un comerciante.</p>
         ${S.access.length ? `<ul class="list">${S.access.slice(0, 8).map(a => `<li>${ico('search')}<div><b class="mono">${esc(a.ced)}</b><small>${esc(a.who)} · ${esc(a.place)} · ${hhmm(a.ts)}</small></div><span class="tag info">${esc(a.res)}</span></li>`).join('')}</ul>` : '<p class="muted">Aún no hay consultas.</p>'}</div>
     </div></section>`;
+  }
+  function verifySec() {
+    const pend = S.needs.filter(n => n.status === 'verificar');
+    return `<section class="band soft" id="c-verificar"><div class="wrap">
+      <div class="sechead"><h2>Necesidades por verificar antes de salir en el muro</h2><p class="muted">Nada sale al público sin evidencia. El funcionario ve la foto y el registro; en el muro solo sale el tipo de negocio, la ciudad, qué necesita y qué evidencia se revisó.</p></div>
+      ${pend.length ? `<ul class="lg">${pend.map(n => { const p = personOfRid(n.rid); const ev = (n.evidence || []).map(e => EVID[e]); if (n.photo) ev.push('Foto recibida por WhatsApp (privada)'); if (n.visitAsked) ev.push('Pidió visita: no tiene foto');
+        return `<li><header><b>${esc(tradeOf(n.activity))} · ${esc(n.city)}</b><span class="tag warm">Por verificar</span>${n.live ? '<span class="tag info">Nueva</span>' : ''}</header>
+          <p style="margin:6px 0">Pide ${esc(n.label)}. ${p ? `Daño declarado: ${esc(p.damage || '')}. Está en: ${p.sources.map(esc).join(' · ')}.` : ''}</p>
+          <ul class="evlist">${ev.map(x => `<li>${ico('check', 16)} ${esc(x)}</li>`).join('') || '<li>Sin evidencia todavía</li>'}</ul>
+          <div class="row"><button class="btn sm" data-act="vneed" data-n="${esc(n.id)}" data-v="ok">${ico('check', 18)} Verificar y publicar</button><button class="btn ghost sm" data-act="vneed" data-n="${esc(n.id)}" data-v="visita">${ico('pin', 18)} Pedir visita en terreno</button><button class="btn ghost sm" data-act="vneed" data-n="${esc(n.id)}" data-v="no">${ico('x', 18)} Rechazar</button></div></li>`; }).join('')}</ul>` : '<p class="muted">No hay necesidades pendientes de verificar.</p>'}
+    </div></section>`;
+  }
+  function waitingSec() {
+    const d = data();
+    const conf = new Set(), any = new Set();
+    d.dels.forEach(x => { if (x.status === 'anulada' || x.confirm === 'disputa') return; any.add(x.uid); if (x.confirm === 'si') conf.add(x.uid); });
+    const LOSS = { 'Perdí mercancía y puesto': 3, 'Perdí el puesto o local': 2, 'Perdí la mercancía': 2, 'Perdí herramientas de trabajo': 1 };
+    const wait = p => 20 + (parseInt(p.uid.slice(1), 36) % 90);
+    const only = S.waitOnly;
+    const list = d.persons.filter(p => inCity(p.city) && !conf.has(p.uid) && (only ? any.has(p.uid) : !any.has(p.uid)))
+      .map(p => ({ p, w: wait(p), l: LOSS[p.damage] || 0 })).sort((a, b) => b.w - a.w || b.l - a.l);
+    const byZone = {}; list.forEach(x => { const k = x.p.city + ' · ' + x.p.zone; byZone[k] = (byZone[k] || 0) + 1; });
+    return `<section class="band" id="c-sinapoyo"><div class="wrap">
+      <div class="sechead"><h2>Quiénes siguen sin apoyo</h2><p class="muted">Ordenados por tiempo de espera y por lo que perdieron. El sistema no asigna beneficiarios: esta lista ayuda a que ninguna fuente se olvide de nadie.</p></div>
+      <div class="row" style="margin-bottom:14px"><div class="seg" role="group" aria-label="Grupo"><button data-act="waitonly" data-v="" aria-pressed="${!only}">Sin ninguna entrega</button><button data-act="waitonly" data-v="1" aria-pressed="${!!only}">Solo sin confirmar</button></div><span class="muted small">Ciudad: ${esc(S.city)}</span></div>
+      <div class="two"><div class="scroll"><table class="stack"><thead><tr><th>Persona</th><th>Ciudad y comuna</th><th>Espera</th><th>Pérdida</th></tr></thead><tbody>${list.slice(0, 10).map(x => `<tr><td><b>${esc(x.p.name)}</b><br><small class="mono">${esc(mask(x.p.id))}</small></td><td>${esc(x.p.city)} · ${esc(x.p.zone)}</td><td>${x.w} días</td><td>${esc(x.p.damage || '—')}</td></tr>`).join('')}</tbody></table></div>
+      <div><h3>Por comuna</h3><ul class="list">${Object.entries(byZone).sort((a, b) => b[1] - a[1]).slice(0, 8).map(([k, n]) => `<li>${ico('pin')}<div><b>${esc(k)}</b></div><span class="tag warm">${n}</span></li>`).join('')}</ul><p class="muted small">Total en este grupo: ${num(list.length)}.</p></div></div>
+    </div></section>`;
+  }
+  function disputeList() {
+    const ds = data().dels.filter(x => x.confirm === 'disputa' && x.status !== 'anulada' && inCity(x.city));
+    return `<h3>Entregas en disputa (${ds.length})</h3>${ds.length ? `<ul class="list" style="margin-bottom:24px">${ds.slice(0, 6).map(x => { const p = personOfRid(x.rid); return `<li>${ico('alert')}<div><b>${esc(x.support)} · ${esc(x.giver)}</b><small>${esc(mask(p?.id || ''))} · ${esc(x.city)} · ${esc(x.place)} · ${fdate(x.date)} · ${esc(x.code)}</small></div><span class="row" style="gap:6px"><button class="btn sm" data-act="dispute" data-d="${esc(x.id)}" data-v="si">Se entregó</button><button class="btn ghost sm" data-act="dispute" data-d="${esc(x.id)}" data-v="anular">No se entregó: anular</button></span></li>`; }).join('')}</ul>` : '<p class="muted">No hay disputas abiertas.</p>'}`;
+  }
+  function auditAlerts() {
+    const by = {};
+    S.access.filter(a => Date.now() - a.ts < 864e5).forEach(a => { by[a.who] = (by[a.who] || 0) + 1; });
+    const out = Object.entries(by).map(([who, n]) => ({ who, n, dl: S.deliveries.filter(x => x.giver === who && (x.date === today() || !x.historic)).length })).filter(x => x.n >= 6 && x.dl < x.n / 3);
+    return out.length ? `<h3>Consultas sin entregas</h3><ul class="list" style="margin-bottom:24px">${out.map(x => `<li>${ico('eye')}<div><b>${esc(x.who)} consultó ${x.n} cédulas en 24 horas y entregó ${x.dl}</b><small>Puede ser alguien buscando datos. Revisa la auditoría.</small></div><span class="tag bad">Revisar</span></li>`).join('')}</ul>` : '';
+  }
+  function reportsByZone() {
+    const g = {}; S.reports.forEach(r => { const k = r.city + (r.zone ? ' · ' + r.zone : ''); g[k] = (g[k] || 0) + 1; });
+    const e = Object.entries(g).sort((a, b) => b[1] - a[1]);
+    return e.length ? `<p class="muted small" style="margin:0 0 12px">Agrupados por comuna: ${e.slice(0, 6).map(([k, n]) => `<b>${esc(k)}</b> ${n}`).join(' · ')}. Un reporte solo no sanciona a nadie; varios en la misma comuna abren revisión.</p>` : '';
   }
   function csvSample() {
     const d = data(), out = ['cedula,nombre,ciudad,sector,actividad'];
@@ -934,7 +1061,7 @@
       ['Casos enviados a revisión humana', `${V.ev.review}, de ellos ${V.ev.reviewTrue} eran la misma persona`, true, 'Lo dudoso no se une solo'],
       ['Cédulas en los datos públicos', V.scan.cedulas, V.scan.cedulas === 0, 'Debe ser 0'],
       ['Nombres en los datos públicos', V.scan.names, V.scan.names === 0, 'Debe ser 0'],
-      ['Grupos de menos de 5 publicados', V.scan.small, V.scan.small === 0, 'Se muestran como «menos de 5»'],
+      ['Grupos de menos de 10 publicados', V.scan.small, V.scan.small === 0, 'Se muestran como «menos de 10»'],
       ['Peso de la página', `${V.own} KB${V.fonts ? ` + ${V.fonts} KB de tipografías` : ''}`, V.own < 300, 'Menos de 300 KB propios, para celulares de gama baja']
     ] : [];
     const ok = rows.every(r => r[2]);
@@ -947,11 +1074,11 @@
   // ---------- recorrido ----------
   const STEPS = [
     ['reg', 'Un comerciante se inscribe', 'Por WhatsApp, en la vista del comerciante', 'comerciante'],
-    ['cruce', 'Queda en un registro único', 'Se cruza con las listas de las tres ciudades', 'coordinacion'],
+    ['cruce', 'Queda en un registro único', 'Se cruza con las listas; un funcionario revisa la evidencia', 'coordinacion'],
     ['dona', 'Una fuente de apoyo declara un aporte', 'Toma una necesidad publicada sin nombre', 'punto'],
-    ['dup', 'Consulta la cédula antes de entregar', 'Revisa si ya recibió ese apoyo', 'punto'],
+    ['dup', 'Consulta la cédula antes de entregar', 'La respuesta es solo sí o no', 'punto'],
     ['entrega', 'Se registra la entrega', 'Qué, cuánto, cuándo y dónde', 'punto'],
-    ['consulta', 'El comerciante confirma', 'Responde en el chat si le llegó', 'comerciante'],
+    ['consulta', 'El comerciante confirma: LLEGÓ', 'Dicta su código de un solo uso', 'punto'],
     ['verifica', 'Cualquiera lo verifica', 'En la página pública, sin datos personales', 'inicio']
   ];
   function renderTour() {
@@ -989,13 +1116,15 @@
     modal('Reportar algo raro', `<form data-form="report" class="db" style="padding:0">
       <fieldset class="choice" style="border:0;padding:0;margin:0"><legend style="font-weight:700;margin-bottom:8px">¿Qué pasó?</legend>${CATS.map((x, i) => `<label><input type="radio" name="category" value="${esc(x)}" ${i === 0 ? 'checked autofocus' : ''}>${esc(x)}</label>`).join('')}</fieldset>
       <label for="rcity">Ciudad<select id="rcity" name="city">${C.CITIES.map(x => `<option ${x === c ? 'selected' : ''}>${x}</option>`).join('')}</select></label>
+      <label for="rzone">Comuna o sector (opcional)<select id="rzone" name="zone"><option value="">No sé o prefiero no decir</option>${C.CITIES.map(x => `<optgroup label="${x}">${C.ZONES[x].map(z => `<option>${esc(z)}</option>`).join('')}</optgroup>`).join('')}</select></label>
       <label for="rtext">Cuéntanos más (opcional)<textarea id="rtext" name="text" rows="3" maxlength="600" placeholder="Por ejemplo: en la entrega del sábado pidieron cinco mil pesos por el kit."></textarea></label>
-      <p class="note" style="margin:0">${ico('lock', 18)}<span>No escribas nombres ni cédulas. Solo coordinación lee este texto; en la página pública solo aparecen el tipo de reporte y la ciudad.</span></p>
-      <button class="btn">Enviar reporte</button></form>`);
+      <p class="note" style="margin:0">${ico('lock', 18)}<span>No escribas nombres ni cédulas. Solo los funcionarios leen este texto; en la página pública solo aparecen el tipo de reporte y la ciudad. Un reporte solo nunca sanciona a nadie: se agrupan por comuna.</span></p>
+      <button class="btn">Enviar reporte</button>
+      <details><summary>¿Dónde denuncio de verdad?</summary>${guide()}</details></form>`);
   }
-  function newReport({ city, category, source, text, delivery }) {
+  function newReport({ city, category, source, text, delivery, zone }) {
     const id = 'R' + (S.reports.length + 1) + 'T' + String(Date.now()).slice(-5);
-    const r = { id, code: codeFor(id, 'RP'), city, category, source, text, delivery, status: 'Recibido', date: today() };
+    const r = { id, code: codeFor(id, 'RP'), city, zone: zone || '', category, source, text, delivery, status: 'Recibido', date: today() };
     S.reports.unshift(r);
     log('reporte', { city, category });
     return r;
@@ -1007,13 +1136,13 @@
       <button class="btn">Guardar</button></form>`);
   }
   function quickDialog(ced) {
-    modal('Inscribir en el punto de entrega', `<form data-form="quick" class="db" style="padding:0">
+    modal('Pedir registro en el punto de entrega', `<form data-form="quick" class="db" style="padding:0">
       <label for="qname">Nombre completo<input id="qname" name="name" required autocomplete="off" autofocus></label>
       <label for="qcity">Ciudad<select id="qcity" name="city">${C.CITIES.map(c => `<option ${c === 'Cali' ? 'selected' : ''}>${c}</option>`).join('')}</select></label>
       <label for="qzone">Sector<input id="qzone" name="zone" required placeholder="Por ejemplo: Siloé"></label>
       <label for="qact">Qué vende<input id="qact" name="activity" required placeholder="Por ejemplo: frutas"></label>
       <div class="choice"><label for="qok"><input id="qok" type="checkbox" required>La persona autorizó el uso de sus datos (Ley 1581 de 2012)</label></div>
-      <input type="hidden" name="ced" value="${esc(ced)}"><button class="btn">Inscribir y consultar</button></form>`);
+      <input type="hidden" name="ced" value="${esc(ced)}"><button class="btn">Pedir registro y consultar</button></form>`);
   }
 
   // ---------- rutas ----------
@@ -1067,6 +1196,15 @@
     support: el => keepY(() => { S.point.support = el.dataset.s; if (S.point.result && S.point.result.kind === 'done') S.point.result = null; save(); }),
     lookup: el => lookup(el.dataset.ced),
     deliver: el => deliver(el.dataset.u),
+    vneed: el => { const n = S.needs.find(x => x.id === el.dataset.n); if (!n) return; const v = el.dataset.v;
+      if (v === 'ok') { n.status = 'abierta'; if (n.photo && !n.evidence.includes('foto')) n.evidence.push('foto'); if (n.visitAsked && !n.evidence.includes('visita')) n.evidence.push('visita'); if (!n.evidence.some(e => e === 'foto' || e === 'visita')) n.evidence.push('visita'); step('cruce'); if (n.mine) chatNotice(n, `Un funcionario revisó tu evidencia. Tu necesidad ya salió en el muro de Llegó, sin tu nombre: «${tradeOf(n.activity)} en ${n.city} necesita ${n.label}».`); toast('Verificada y publicada en el muro'); }
+      else if (v === 'visita') { n.visitAsked = true; n.photo = false; if (n.mine) chatNotice(n, 'Un funcionario pidió visitar tu puesto para confirmar el daño. Te contactaremos para acordar el día.'); toast('Visita en terreno solicitada'); }
+      else { n.status = 'rechazada'; if (n.mine) chatNotice(n, 'No pudimos verificar tu necesidad con la evidencia enviada. Sigues en la lista de espera de tu ciudad. Si crees que es un error, escribe 4.'); toast('Necesidad rechazada; no sale en el muro'); }
+      touch(); render(); },
+    dispute: el => { const x = S.deliveries.find(y => y.id === el.dataset.d); if (!x) return; if (el.dataset.v === 'si') { x.confirm = null; x.resolved = 'entregada'; toast('Disputa cerrada: la entrega vuelve como sin confirmar'); } else { x.status = 'anulada'; toast('Entrega anulada: puede recibir de nuevo'); } S.reports.filter(r => r.delivery === x.id).forEach(r => (r.status = 'Resuelto')); touch(); render(); },
+    waitonly: el => { S.waitOnly = !!el.dataset.v; touch(); render(); },
+    otptry: el => { const i = $('#otpin'); if (i) { i.value = el.dataset.c; i.focus(); } },
+    nocode: () => closeDelivery(false),
     quickreg: el => quickDialog(el.dataset.ced),
     decide: el => { keepY(() => { if (el.dataset.same === '1') S.links.push([el.dataset.a, el.dataset.b]); else S.distinct.push(el.dataset.a + '|' + el.dataset.b); touch(); }); toast(el.dataset.same === '1' ? 'Registros unidos en una sola persona' : 'Marcadas como personas distintas'); },
     advance: el => keepY(() => { const r = S.reports.find(x => x.id === el.dataset.id); if (r) r.status = RSTATES[Math.min(2, RSTATES.indexOf(r.status) + 1)]; touch(); }),
@@ -1096,11 +1234,15 @@
   const FORM = {
     chat: f => { const t = f.t.value; f.t.value = ''; say(t); },
     lookup: f => lookup(f.ced.value),
+    otp: f => { const R = S.point.result, del = R && S.deliveries.find(x => x.id === R.id); if (!del) return; if (String(f.otp.value).trim() === del.otp) closeDelivery(true); else { R.err = true; render(); } },
     verify: f => verify(f.code.value),
     rcheck: f => keepY(() => { const c = f.code.value.trim().toUpperCase(); rres = { code: c, rep: S.reports.find(x => x.code === c) }; }),
     report: f => {
       const v = Object.fromEntries(new FormData(f));
-      const r = newReport({ city: v.city, category: v.category, source: 'Página pública', text: v.text });
+      const sent = S.reportDay === today() ? S.reportCount || 0 : 0;
+      if (sent >= REPORT_LIMIT) { modal('Ya enviaste varios reportes hoy', `<p style="margin:0">Para evitar abusos, cada dispositivo puede enviar hasta ${REPORT_LIMIT} reportes al día. Si es urgente, mira dónde denunciar.</p>${guide()}<button class="btn" data-act="close">Entendido</button>`); return; }
+      S.reportDay = today(); S.reportCount = sent + 1;
+      const r = newReport({ city: v.city, zone: v.zone, category: v.category, source: 'Página pública', text: v.text });
       if (S.steps.entrega) step('verifica');
       touch();
       keepY(() => { });

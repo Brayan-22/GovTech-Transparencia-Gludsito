@@ -213,10 +213,10 @@
   }
 
   // ---------- agregados públicos ----------
-  const MIN_CELL = 5;
-  const cell = n => (n === 0 ? 0 : n < MIN_CELL ? '<5' : n);
+  const MIN_CELL = 10;
+  const cell = n => (n === 0 ? 0 : n < MIN_CELL ? '<' + MIN_CELL : n);
   function publicAggregates(persons, deliveries, reports) {
-    const live = deliveries.filter(d => d.status !== 'anulada');
+    const live = deliveries.filter(d => d.status !== 'anulada' && d.confirm !== 'disputa');
     const byCity = CITIES.map(c => {
       const ps = persons.filter(p => p.city === c);
       const withSupport = new Set(live.filter(d => d.city === c).map(d => d.uid));
@@ -231,11 +231,11 @@
     const byGiver = [];
     for (const g of GIVERS) {
       const ds = live.filter(d => d.giver === g);
-      if (ds.length) byGiver.push({ entidad: g, entregas: cell(ds.length), confirmadas_por_comerciante: cell(ds.filter(d => d.confirm === 'si').length) });
+      if (ds.length) byGiver.push({ entidad: g, entregas: cell(ds.length), confirmadas_con_codigo: cell(ds.filter(d => d.confirm === 'si').length), en_disputa: cell(deliveries.filter(d => d.giver === g && d.confirm === 'disputa' && d.status !== 'anulada').length) });
     }
     const confirmed = live.filter(d => d.confirm === 'si').length;
     return {
-      fuente: 'Prototipo con datos ficticios. Solo agregados; celdas menores a ' + MIN_CELL + ' se muestran como <5.',
+      fuente: 'Prototipo con datos ficticios. Solo agregados; celdas menores a ' + MIN_CELL + ' se muestran como <' + MIN_CELL + '.',
       totales: {
         comercios_registrados: persons.length,
         con_al_menos_un_apoyo: new Set(live.map(d => d.uid)).size,
