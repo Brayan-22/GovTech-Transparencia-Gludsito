@@ -1,8 +1,11 @@
 ## Proyecto
 
 GovTech Hackathon 2026 (24 h, 12-13 dic 2026), **track Transparencia (MinTIC)**: verificar quién
-recibió qué ayuda tras el sismo (Manizales, Pereira, Cali), evitar duplicados y llegar a quien no ha
-recibido nada. Restricciones del reto: sin datos personales (publicar solo agregado o anonimizado);
+recibió qué ayuda tras el sismo (Manizales, Pereira, Cali; la página del reto no da fecha, pero
+coincide con el sismo M7.4 del 10-ago-2026 — confirmarlo con la mentoría), evitar duplicados y
+llegar a quien no ha recibido nada. Población objetivo: **comerciantes y vendedores informales**
+(unidad productiva, no hogar); cada ciudad lleva su propio registro y las ayudas de alcaldías, nación
+y privados no se cruzan. Restricciones del reto: sin datos personales (publicar solo agregado o anonimizado);
 usuarios con celulares de gama baja, poca conectividad y poca habilidad digital. No hay datasets ni
 APIs oficiales. Criterios: pertinencia 30 %, viabilidad 25 %, impacto 25 %, ejecución 20 %.
 Entregables: link desplegado que el jurado pueda probar y video de máximo 2 min; cierre de entregas
@@ -61,13 +64,15 @@ Para cualquier tarea no trivial (no para preguntas simples o de una sola línea)
 ## Orquestación de agentes
 
 La sesión principal (Opus) **orquesta**: entiende, planea, pregunta, decide con el usuario, reparte el
-trabajo y revisa lo que vuelve. El trabajo de ejecución se delega a dos subagentes
+trabajo y revisa lo que vuelve. El trabajo de ejecución se delega a tres subagentes
 (`.claude/agents/`):
 
 - **`explorador`** (Haiku, solo lectura): leer archivos, buscar estructuras, símbolos y usos, mapear
   carpetas, preguntas puntuales sobre el código.
 - **`implementador`** (Sonnet): escribir y modificar código, tareas pequeñas acotadas, correr build y
   tests, llamar herramientas (Context7, Postman, draw.io, md2pdf, Chrome).
+- **`video-director`** (Sonnet): solo el video del entregable, dentro de `video/` (ver "Video del
+  entregable").
 
 Reparto del Agent Loop: UNDERSTAND y PLAN → Opus con el usuario; EXPLORE → `explorador`;
 IMPLEMENT, VERIFY e ITERATE → `implementador` (Opus revisa el resultado y decide si se itera);
@@ -111,6 +116,19 @@ El subagente solo sabe lo que dice el encargo. Incluir siempre:
 - Si el resultado no cumple, devolverlo al mismo agente con la corrección concreta (continuarlo con
   `SendMessage` en vez de lanzar uno nuevo, para que conserve el contexto).
 - El REPORTAR final al usuario y el HARVEST en Engram los hace siempre Opus.
+
+## Video del entregable
+
+El video (máximo 2 min) se produce en `video/` con Remotion, ElevenLabs MCP y Remocn MCP; las
+convenciones, la puesta en marcha y el encargo tipo están en `video/CLAUDE.md`.
+
+- **Dos fases**: primero el guion (`video/guion.md`), que Opus le lleva al usuario; solo con su
+  aprobación se continúa el mismo agente (`SendMessage`) con audio y render.
+- **Créditos**: ElevenLabs gasta créditos del usuario. Confirmar con él cada tanda de audio antes de
+  encargarla e indicar en el encargo cuántas escenas y qué modelo quedan autorizados.
+- **Datos**: nada de datos personales reales en capturas, guion ni texto enviado a ElevenLabs.
+- **Revisión**: antes de darlo por bueno, medir el MP4 con `ffprobe` (120 s o menos) y que el usuario
+  lo vea; Opus no puede juzgar el resultado audiovisual.
 
 ## Cuándo usar Context7
 

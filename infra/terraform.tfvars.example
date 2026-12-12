@@ -1,0 +1,27 @@
+# Copia este archivo como terraform.tfvars (no se sube al repositorio) y ajusta lo que necesites.
+# Aquí NO van secretos: los valores sensibles se cargan en SSM Parameter Store (ver README).
+
+aws_region  = "us-east-1"
+project     = "llego"
+environment = "demo"
+
+# Secretos que la tarea debe leer de SSM. Lista solo los que ya cargaste con «aws ssm put-parameter»;
+# si falta alguno, la tarea no arranca. Vacío: todo en modo simulado.
+ssm_secrets = []
+# ssm_secrets = ["CROMA_API_KEY", "CLICKHOUSE_URL", "CLICKHOUSE_PASSWORD", "CLICKHOUSE_SALT"]
+
+clickhouse_user = "default"
+llego_demo      = true
+
+# Bitácora (si la app la incluye): minutos entre sellos y sellado en OpenTimestamps.
+sello_minutos   = 30
+ots_desactivado = false
+
+# Dominio (opcional). Sin estas líneas el sitio queda en https://<id>.cloudfront.net.
+# Fase 1: define domain_name y aplica; crea en el DNS los registros del output dns_validacion_acm.
+# Fase 2: cuando el certificado esté emitido, pon attach_domain = true y aplica de nuevo.
+# domain_name   = "xn--lleg-tqa.com" # llegó.com en punycode
+# attach_domain = false
+
+# Alternativa a Hostinger: zona en Route 53 (hay que cambiar los NS en Hostinger).
+# use_route53 = false

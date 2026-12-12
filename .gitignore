@@ -13,3 +13,19 @@ docs/hackathon-brief.md
 .env.*
 !.env.example
 !*.env.example
+
+# Video del entregable (Remotion)
+node_modules/
+video/out/
+
+# Terraform (infra/): el estado y los tfvars pueden tener datos sensibles.
+# El archivo .terraform.lock.hcl sí se versiona.
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfvars
+*.tfvars.json
+!*.tfvars.example
+*.tfplan
+crash.log
+crash.*.log
