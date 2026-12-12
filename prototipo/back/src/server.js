@@ -18,6 +18,8 @@ const DATOS_FILE = path.join(__dirname, '..', 'data', 'datos-reales.json');
 const datosReales = () => { try { return JSON.parse(fs.readFileSync(DATOS_FILE, 'utf8')); } catch { return null; } };
 
 const st = S.createStore();
+// Cada cuántos minutos se sella en Bitcoin la huella de la bitácora (si hubo actos nuevos).
+const SELLO_MIN = Math.max(1, Number(process.env.SELLO_MINUTOS) || 30);
 
 function send(res, status, body) {
   const data = JSON.stringify(body);
@@ -43,8 +45,25 @@ const authorized = req => {
 // Identificador del dispositivo para el límite de reportes: un hash, nunca la IP en claro.
 const clientId = req => crypto.createHash('sha256').update(String(req.headers['x-forwarded-for'] || req.socket.remoteAddress || '')).digest('hex').slice(0, 16);
 
+function sendFile(res, type, name, body) {
+  res.writeHead(200, { 'Content-Type': type, 'Content-Disposition': `attachment; filename="${name}"`, 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' });
+  res.end(body);
+}
+
 const routes = [
-  ['GET', /^\/api\/salud$/, (req, res) => send(res, 200, { estado: 'ok', demo: DEMO, personas: st.persons.length, croma: st.croma.modo, analitica: st.ch.modo })],
+  ['GET', /^\/api\/bitacora$/, (req, res) => send(res, 200, S.bitacora(st))],
+  ['GET', /^\/api\/bitacora\/eventos$/, (req, res) => send(res, 200, { genesis: '0'.repeat(64), eventos: st.bit.eventos })],
+  ['GET', /^\/api\/bitacora\/sellos\/(\d+)\.(txt|ots)$/, (req, res, m) => {
+    const s = st.bit.sellos[Number(m[1]) - 1];
+    if (!s || (m[2] === 'ots' && !s.ots)) return send(res, 404, { error: 'Ese sello no existe o no llegó a OpenTimestamps.' });
+    return m[2] === 'txt' ? sendFile(res, 'text/plain; charset=utf-8', `llego-sello-${s.i}.txt`, s.texto) : sendFile(res, 'application/octet-stream', `llego-sello-${s.i}.txt.ots`, s.ots);
+  }],
+  ['POST', /^\/api\/bitacora\/sellar$/, async (req, res) => out(res, st.bit.publicoSello(await st.bit.sellar()) || { error: 'No hay actos para sellar.', status: 409 }), true],
+  ['POST', /^\/api\/bitacora\/demo\/(alterar|restaurar)$/, (req, res, m) => {
+    if (!DEMO) return send(res, 403, { error: 'Solo en modo demo.' });
+    return send(res, 200, m[1] === 'alterar' ? { alterado: st.bit.simularAlteracion(), verificacion: st.bit.verificar() } : { restaurado: st.bit.restaurar(), verificacion: st.bit.verificar() });
+  }, true],
+  ['GET', /^\/api\/salud$/, (req, res) => send(res, 200, { estado: 'ok', demo: DEMO, personas: st.persons.length, croma: st.croma.modo, analitica: st.ch.modo, bitacora: { actos: st.bit.eventos.length, sellos: st.bit.sellos.length } })],
   ['GET', /^\/api\/datos-reales$/, (req, res) => { const d = datosReales(); return d ? send(res, 200, d) : send(res, 404, { error: 'Aún no hay datos reales: corre npm run datos.' }); }],
   ['GET', /^\/api\/funcionarios\/analitica$/, async (req, res) => { const d = datosReales(); return send(res, 200, await S.analitica(st, d ? d.secop.para_comerciantes.lista : [])); }, true],
   ['GET', /^\/api\/programas$/, (req, res) => send(res, 200, st.programas)],
@@ -91,6 +110,9 @@ const server = http.createServer(async (req, res) => {
 
 if (require.main === module) {
   server.listen(PORT, () => console.log(`API de Llegó en el puerto ${PORT}${DEMO ? ' (modo demo)' : ''}${TOKEN ? '' : ' · rutas de funcionarios sin token'}`));
+  const sellar = () => st.bit.sellar().then(s => s && !s.error && console.log(`Sello ${s.i}: actos 1-${s.hasta}, ${s.estado}${s.calendario ? ' en ' + s.calendario : ''}`)).catch(e => console.error('Sello:', e.message));
+  sellar();
+  setInterval(sellar, SELLO_MIN * 60000).unref();
   const stop = () => server.close(() => process.exit(0));
   process.on('SIGTERM', stop); process.on('SIGINT', stop);
 }

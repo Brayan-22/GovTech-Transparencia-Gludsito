@@ -62,6 +62,24 @@ SECOP. Suma la informalidad del DANE (GEIH jul-sep 2026). La portada los muestra
 en `GET /api/datos-reales`. Para actualizarlos: `cd back && npm run datos`. Hitos y fuentes en
 `docs/hitos.md`.
 
+## Bitácora del proceso sellada en Bitcoin
+
+`back/src/bitacora.js` registra cada acto del proceso (entrega, confirmación con código LLEGÓ,
+«no me llegó», resolución de disputas, duplicados evitados, cédulas bloqueadas y programas creados)
+encadenado con el anterior por su hash SHA-256. No guarda cédulas, nombres ni un código por persona.
+
+Cada `SELLO_MINUTOS` (30 por defecto) la huella de la cadena se envía a los calendarios públicos de
+OpenTimestamps, que la sellan en Bitcoin; solo viajan 32 bytes. Si alguien altera o borra un acto, la
+cadena se rompe en ese punto y deja de coincidir con el sello.
+
+- Portada, sección «Cada paso del proceso queda sellado en Bitcoin»: estado de la cadena, descarga
+  del sello (`.txt`) y de la prueba (`.ots`) y verificación que recalcula todas las huellas en el
+  navegador de quien mira.
+- Verificación externa: subir el `.txt` y el `.ots` en https://opentimestamps.org, o con el cliente
+  oficial `ots verify llego-sello-1.txt.ots`. Bitcoin confirma el sello en unas horas.
+- Demo (`LLEGO_DEMO`): «simular que alguien cambia una entrega vieja» y deshacerlo.
+- La constancia de cada entrega dice en qué acto quedó y si ya está sellada.
+
 ## Analítica en ClickHouse Cloud
 
 `back/src/clickhouse.js` envía cada consulta, entrega, confirmación, disputa, duplicado evitado y
@@ -136,6 +154,10 @@ los funcionarios pueden crear otros (pestaña Programas o `POST /api/funcionario
 | GET | `/api/funcionarios/anomalias` | Cola de anomalías por riesgo y resultado del caso dorado |
 | POST | `/api/funcionarios/verificar-cedula` | Registraduría vía Croma: vigente, fallecida o no encontrada |
 | POST | `/api/funcionarios/verificar-nit` | RUES vía Croma: matrícula activa o no |
+| GET | `/api/bitacora` | Estado de la cadena, últimos actos y sellos |
+| GET | `/api/bitacora/eventos` | Bitácora completa para verificarla por cuenta propia |
+| GET | `/api/bitacora/sellos/:n.txt` y `.ots` | Sello y prueba de OpenTimestamps |
+| POST | `/api/bitacora/sellar` | Sellar ahora (funcionarios) |
 | GET | `/api/funcionarios/analitica` | Por ciudad, por fuente, por día y contratado frente a confirmado |
 | GET | `/api/funcionarios/clickhouse` | Eventos enviados, fallidos y en cola |
 | GET | `/api/funcionarios/croma` | Modo (real o simulado), consultas, caché y cuota restante |

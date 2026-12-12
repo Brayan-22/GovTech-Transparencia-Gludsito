@@ -250,7 +250,7 @@
       </figure>
     </div></section>
     <div class="awning" aria-hidden="true"></div>
-    ${citiesSec()}${reactivSec()}${entitiesSec()}${realSec()}${muroSec()}${feedSec()}${toolsSec()}${privacySec()}`;
+    ${citiesSec()}${reactivSec()}${entitiesSec()}${realSec()}${chainSec()}${muroSec()}${feedSec()}${toolsSec()}${privacySec()}`;
   }
   function citiesSec() {
     const rows = C.CITIES.map(city => ({ ...states(city), city, dup: S.events.filter(e => e.type === 'duplicado' && e.city === city).length }));
@@ -325,6 +325,50 @@
         <p class="muted small">Llegó conecta lo que se contrató con lo que el comerciante confirma que recibió, con el código LLEGÓ.</p></div>
       </div>
       <p class="small muted">Fuentes: <a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.fuente)}</a>, consultado el ${esc(REAL.generado.slice(0, 10))}; <a href="${esc(d.url)}" target="_blank" rel="noopener">${esc(d.fuente)}</a>; <a href="${esc(REAL.reto.url)}" target="_blank" rel="noopener">${esc(REAL.reto.fuente)}</a>.</p>
+    </div></section>`;
+  }
+  // Bitácora del proceso sellada en Bitcoin (OpenTimestamps). Se verifica en el navegador.
+  let BIT = null, bitPending = false, bitLocal = null;
+  const ACTO = { entrega: 'Entrega registrada', confirmacion: 'Confirmada con código LLEGÓ', sin_confirmar: 'Quedó sin confirmar', disputa: '«No me llegó»', resolucion: 'Disputa resuelta', duplicado_evitado: 'Duplicado evitado', cedula_bloqueada: 'Cédula bloqueada', programa_creado: 'Programa creado' };
+  function loadBit() {
+    if (!API.ok || bitPending) return;
+    bitPending = true;
+    fetch('api/bitacora').then(r => (r.ok ? r.json() : null)).then(j => { BIT = j; bitPending = false; if (view() === 'inicio') keepY(() => {}); }).catch(() => { bitPending = false; });
+  }
+  async function verifyLocal() {
+    bitLocal = { cargando: true }; keepY(() => {});
+    try {
+      const j = await fetch('api/bitacora/eventos').then(r => r.json());
+      const sha = async t => [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t)))].map(b => b.toString(16).padStart(2, '0')).join('');
+      const t0 = performance.now();
+      const v = await window.Bitacora.verificarCadena(j.eventos, sha, j.genesis);
+      const sello = BIT && BIT.ultimo_sello;
+      const enSello = sello && v.ok ? (j.eventos[sello.hasta - 1] || {}).hash === sello.raiz : null;
+      bitLocal = { ...v, total: j.eventos.length, ms: Math.round(performance.now() - t0), enSello };
+    } catch { bitLocal = { error: true }; }
+    keepY(() => {});
+  }
+  function chainSec() {
+    if (!API.ok) return '';
+    if (!BIT) { loadBit(); return ''; }
+    const v = BIT.verificacion, s = BIT.ultimo_sello;
+    const fecha = x => new Date(x).toLocaleString('es-CO', { dateStyle: 'medium', timeStyle: 'short' });
+    const estado = s ? (s.estado === 'pendiente_bitcoin' ? `Enviado a OpenTimestamps el ${fecha(s.fecha)}; Bitcoin lo confirma en unas horas; desde ahí nadie puede cambiar lo que pasó antes.` : `Sellado localmente el ${fecha(s.fecha)}; OpenTimestamps no respondió y se reintenta en el próximo sello.`) : 'Aún no hay sello.';
+    const L = bitLocal;
+    const local = !L ? '' : L.cargando ? '<p class="muted">Verificando en tu navegador…</p>' : L.error ? '<p class="muted">No se pudo descargar la bitácora.</p>'
+      : L.ok ? `<div class="chain ok">${ico('check', 20)}<span>Tu navegador recalculó las ${num(L.total)} huellas en ${L.ms} ms: la cadena está completa${L.enSello ? ' y coincide con el último sello' : L.enSello === false ? ', pero no coincide con el último sello' : ''}.</span></div>`
+      : `<div class="chain bad">${ico('alert', 20)}<span>Tu navegador encontró la cadena rota en el acto ${num(L.roto_en)}: ${esc(L.motivo)}</span></div>`;
+    return `<section class="band soft" id="s-bitacora"><div class="wrap">
+      <div class="sechead"><h2>Cada paso del proceso queda sellado en Bitcoin: nadie puede cambiar lo que pasó sin que se note</h2><p class="muted">Ni la alcaldía, ni una fundación, ni el equipo de Llegó. Cada entrega, confirmación y disputa se encadena con la anterior, y la huella se sella en Bitcoin con OpenTimestamps. Sin cédulas ni nombres.</p></div>
+      ${v.ok ? `<div class="chain ok">${ico('shield', 20)}<span>Cadena íntegra: ${num(BIT.total)} actos encadenados${BIT.sin_sellar ? `, ${num(BIT.sin_sellar)} esperan el próximo sello` : ''}.</span></div>` : `<div class="chain bad">${ico('alert', 20)}<span>Cadena rota en el acto ${num(v.roto_en)}: ${esc(v.motivo)} No se puede sellar hasta revisarlo.</span></div>`}
+      <div class="two">
+        <div><h3>Último sello</h3>${s ? `<p>${esc(estado)}</p><p class="small muted">Actos 1 a ${num(s.hasta)} · huella <span class="hash">${esc(s.raiz)}</span></p>
+          <div class="btnrow"><a class="btn sm" href="api/bitacora/sellos/${s.i}.txt">Descargar sello</a>${s.estado === 'pendiente_bitcoin' ? `<a class="btn sm" href="api/bitacora/sellos/${s.i}.ots">Descargar prueba .ots</a>` : ''}</div>
+          <p class="small muted">Para comprobarlo por fuera: sube el sello y la prueba en <a href="https://opentimestamps.org" target="_blank" rel="noopener">opentimestamps.org</a>.</p>` : `<p class="muted">${estado}</p>`}
+          <div class="btnrow"><button class="btn" data-act="bitverify">${ico('shield', 18)} Verificar en mi navegador</button></div>${local}
+          ${API.demo ? `<p class="small muted">Prueba para la demo: ${BIT.alteracion_demo ? `<button class="linkbtn" data-act="bitrestore">deshacer la alteración del acto ${num(BIT.alteracion_demo)}</button>` : '<button class="linkbtn" data-act="bittamper">simular que alguien cambia una entrega vieja</button>'}.</p>` : ''}</div>
+        <div><h3>Últimos actos</h3><ul class="acts">${BIT.ultimos.map(e => `<li><b>${num(e.n)}</b><span>${esc(ACTO[e.tipo] || e.tipo)}${e.datos.entrega ? ` · ${esc(e.datos.entrega)}` : ''}${e.datos.fuente ? ` · ${esc(e.datos.fuente)}` : ''}${e.datos.ciudad ? ` · ${esc(e.datos.ciudad)}` : ''}<br><code>${esc(e.hash.slice(0, 24))}…</code></span><small class="muted">${esc(new Date(e.ts).toLocaleDateString('es-CO', { day: 'numeric', month: 'short' }))}</small></li>`).join('')}</ul></div>
+      </div>
     </div></section>`;
   }
   function entitiesSec() {
@@ -1296,6 +1340,9 @@
   const ACT = {
     enter: enterDialog,
     close: closeModal,
+    bitverify: () => verifyLocal(),
+    bittamper: () => fetch('api/bitacora/demo/alterar', { method: 'POST' }).then(() => { BIT = null; bitLocal = null; keepY(() => {}); }),
+    bitrestore: () => fetch('api/bitacora/demo/restaurar', { method: 'POST' }).then(() => { BIT = null; bitLocal = null; keepY(() => {}); }),
     anareload: () => { ANA = null; keepY(() => {}); },
     ctab: el => { S.ctab = el.dataset.k; save(); const y = scrollY; render(); const h = document.querySelector('#view > section'); scrollTo(0, Math.min(y, h ? h.offsetTop + h.offsetHeight - 70 : 0)); },
     jump: el => document.getElementById(el.dataset.to)?.scrollIntoView({ behavior: smooth() }),
@@ -1434,5 +1481,5 @@
   render();
   // Si la página se sirve junto con la API (docker compose), se indica en el pie.
   if (location.protocol.startsWith('http')) fetch('datos-reales.json').then(r => (r.ok ? r.json() : null)).then(j => { if (j) { REAL = j; if (view() === 'inicio') keepY(() => {}); } }).catch(() => {});
-  if (location.protocol.startsWith('http')) fetch('api/salud').then(r => (r.ok ? r.json() : null)).then(j => { const f = document.querySelector('footer'); if (j && j.estado === 'ok') { API.ok = true; API.croma = j.croma || 'simulado'; if (view() === 'coordinacion' && S.ctab === 'analitica') keepY(() => {}); } if (j && j.estado === 'ok' && f) { const p = document.createElement('p'); p.className = 'small'; p.textContent = `API conectada: ${j.personas} personas en el registro único${j.demo ? ' (modo demo)' : ''}.`; f.querySelector('.wrap, div')?.appendChild(p); } }).catch(() => {});
+  if (location.protocol.startsWith('http')) fetch('api/salud').then(r => (r.ok ? r.json() : null)).then(j => { const f = document.querySelector('footer'); if (j && j.estado === 'ok') { API.ok = true; API.demo = !!j.demo; API.croma = j.croma || 'simulado'; if (view() === 'inicio') keepY(() => {}); if (view() === 'coordinacion' && S.ctab === 'analitica') keepY(() => {}); } if (j && j.estado === 'ok' && f) { const p = document.createElement('p'); p.className = 'small'; p.textContent = `API conectada: ${j.personas} personas en el registro único${j.demo ? ' (modo demo)' : ''}.`; f.querySelector('.wrap, div')?.appendChild(p); } }).catch(() => {});
 }
