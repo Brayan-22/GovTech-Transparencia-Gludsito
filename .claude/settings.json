@@ -1,0 +1,16 @@
+{
+  "model": "opus",
+  "permissions": {
+    "deny": [
+      "Read(**/.env)",
+      "Read(**/.env.local)",
+      "Read(**/.env.development)",
+      "Read(**/.env.production)",
+      "Read(**/.env.test)",
+      "Bash(cat *.env)",
+      "Bash(cat */.env)",
+      "Bash(printenv*)",
+      "Bash(env)"
+    ]
+  }
+}

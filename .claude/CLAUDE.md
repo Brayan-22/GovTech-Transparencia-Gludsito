@@ -1,0 +1,192 @@
+## Proyecto
+
+GovTech Hackathon 2026 (24 h, 12-13 dic 2026), **track Transparencia (MinTIC)**: verificar quién
+recibió qué ayuda tras el sismo (Manizales, Pereira, Cali), evitar duplicados y llegar a quien no ha
+recibido nada. Restricciones del reto: sin datos personales (publicar solo agregado o anonimizado);
+usuarios con celulares de gama baja, poca conectividad y poca habilidad digital. No hay datasets ni
+APIs oficiales. Criterios: pertinencia 30 %, viabilidad 25 %, impacto 25 %, ejecución 20 %.
+Entregables: link desplegado que el jurado pueda probar y video de máximo 2 min; cierre de entregas
+dom 13-dic 13:00. Detalle del evento en `docs/hackathon-brief.md` (local, no versionado).
+
+**Repo público** (`origin` en GitHub): nada de secretos, datos personales reales ni `engram.duckdb`
+en commits. Regla del evento: no se puede traer código hecho antes del inicio (sáb 12-dic 13:00).
+
+<PENDIENTE: stack y versiones, módulos principales, dónde vive la documentación del proyecto.>
+
+<PENDIENTE: convenciones no obvias (contrato de datos, naming, capas) en cuanto existan.>
+
+## Comandos principales
+
+<PENDIENTE: agregar build/test/lint reales cuando exista el proyecto, verificados corriéndolos una
+vez, no adivinados.>
+
+## Restricciones de seguridad (obligatorias)
+
+**Archivos `.env`**: nunca leer, abrir, imprimir ni buscar dentro de archivos `.env` ni sus variantes
+(`.env.local`, `.env.production`, `backend/.env`, etc.) — ni con Read, Grep, `cat` ni ningún otro
+medio. Tampoco volcar variables de entorno (`env`, `printenv`). Los `*.env.example` sí se pueden
+leer: son la referencia de qué variables existen. Si hace falta saber el valor de una variable,
+pedírselo al usuario. Nunca copiar secretos a código, logs, memorias de Engram ni mensajes.
+
+**Bases de datos: prohibida toda escritura**, en cualquier ambiente (local, dev, qa, prod): nada de
+`INSERT`, `UPDATE`, `DELETE`, `DROP`, `TRUNCATE`, `ALTER`, `CREATE`, `REPLACE`, `GRANT`, ni
+migraciones, ni importar dumps. Solo se permiten consultas de lectura (`SELECT`, `SHOW`,
+`DESCRIBE`, `EXPLAIN`). Si una tarea requiere escribir, describir qué cambio hace falta y dejárselo
+al usuario para que lo ejecute él. Esta regla aplica aunque el usuario pida "arreglar los datos" en
+general.
+
+## Agent Loop
+
+Para cualquier tarea no trivial (no para preguntas simples o de una sola línea), seguir este ciclo:
+
+1. **UNDERSTAND** — confirmar qué se pide exactamente antes de tocar código.
+2. **EXPLORE** — antes de modificar: revisar el código existente; consultar Context7 solo si hay
+   dudas reales sobre la API de una librería/framework; revisar si Engram ya tiene una decisión o
+   convención relevante (`mcp__engram__search`) antes de reinventar una solución.
+3. **PLAN** — si la tarea tiene complejidad suficiente (toca varias capas o módulos), esbozar un plan
+   breve antes de implementar.
+4. **IMPLEMENT** — cambios mínimos, respetando la arquitectura y las convenciones existentes (no
+   refactors ni abstracciones no solicitadas).
+5. **VERIFY** — ejecutar compilación/build y los tests pertinentes. No dar la tarea por terminada
+   solo porque el código "se ve bien": correr los comandos.
+6. **ITERATE** — si algo falla, analizar la causa raíz, corregir y volver a verificar.
+7. **REPORTAR** — al terminar, listar **siempre** los archivos tocados, agrupados en *modificados* y
+   *creados*, con la ruta completa y una línea de qué cambió en cada uno. Aplica a cualquier cambio,
+   por pequeño que sea. Sin este listado la tarea no está entregada.
+8. **HARVEST** — al cerrar una tarea significativa, preguntarse si se descubrió algo reutilizable
+   (decisión arquitectónica, convención, causa de un bug difícil, restricción del sistema,
+   procedimiento repetible). Si sí, persistirlo en Engram (ver abajo). Si es trivial o de un solo
+   uso, no guardar nada.
+
+## Orquestación de agentes
+
+La sesión principal (Opus) **orquesta**: entiende, planea, pregunta, decide con el usuario, reparte el
+trabajo y revisa lo que vuelve. El trabajo de ejecución se delega a dos subagentes
+(`.claude/agents/`):
+
+- **`explorador`** (Haiku, solo lectura): leer archivos, buscar estructuras, símbolos y usos, mapear
+  carpetas, preguntas puntuales sobre el código.
+- **`implementador`** (Sonnet): escribir y modificar código, tareas pequeñas acotadas, correr build y
+  tests, llamar herramientas (Context7, Postman, draw.io, md2pdf, Chrome).
+
+Reparto del Agent Loop: UNDERSTAND y PLAN → Opus con el usuario; EXPLORE → `explorador`;
+IMPLEMENT, VERIFY e ITERATE → `implementador` (Opus revisa el resultado y decide si se itera);
+REPORTAR y HARVEST → Opus.
+
+### Decidir con el usuario
+
+- Las decisiones de alcance, diseño, dependencias, contratos de datos y prioridades se toman **con el
+  usuario**: presentar opciones con una recomendación y esperar su respuesta antes de delegar la
+  implementación.
+- Los detalles con una respuesta convencional no se preguntan: se elige lo razonable y se menciona.
+- Antes de una tarea de varias partes, mostrar el plan (qué va a cada agente y en qué orden) y
+  confirmarlo.
+
+### Cuándo delegar y cuándo no
+
+- **Delegar al `explorador`** cualquier búsqueda que implique recorrer varios archivos o carpetas.
+- **Delegar al `implementador`** toda edición de código y toda corrida de build/tests.
+- **Hacerlo directamente (Opus)** solo cuando delegar cuesta más que hacerlo: leer un archivo puntual
+  ya conocido, una respuesta que ya está en la conversación, ajustar este `CLAUDE.md` o la
+  configuración de agentes.
+- Tareas independientes entre sí se lanzan en paralelo (varios agentes en un mismo mensaje). Tareas
+  que dependen de un resultado anterior, en secuencia.
+- Los subagentes no hablan con el usuario ni lanzan otros agentes: cuando devuelven una pregunta, la
+  resuelve Opus o se la lleva al usuario.
+
+### Cómo escribir el encargo
+
+El subagente solo sabe lo que dice el encargo. Incluir siempre:
+
+1. **Objetivo** en una o dos frases y por qué.
+2. **Contexto ya conocido**: archivos y líneas relevantes, decisiones tomadas con el usuario, lo que ya
+   se descartó.
+3. **Alcance**: qué archivos tocar y qué queda fuera.
+4. **Criterio de terminado**: qué comandos deben pasar o qué respuesta se espera.
+
+### Revisar lo que vuelve
+
+- No dar por bueno un reporte solo porque dice "terminado": revisar el diff de los archivos listados y
+  el resultado real de los comandos.
+- Si el resultado no cumple, devolverlo al mismo agente con la corrección concreta (continuarlo con
+  `SendMessage` en vez de lanzar uno nuevo, para que conserve el contexto).
+- El REPORTAR final al usuario y el HARVEST en Engram los hace siempre Opus.
+
+## Cuándo usar Context7
+
+Solo cuando exista riesgo real de estar usando una API desactualizada de una librería/framework
+externo (<PENDIENTE: nombrar las 3-5 librerías clave cuando se defina el stack>) o se necesite
+sintaxis/configuración específica de una versión. No consultarlo para lógica de negocio del dominio
+ni para conceptos ya resueltos en este código.
+
+## Uso de Engram (memoria de largo plazo del proyecto)
+
+El almacén de Engram de este proyecto (`engram.duckdb` en la raíz, ignorado en git) arrancó vacío.
+El MCP `engram stdio` es un proxy: necesita `engram serve` corriendo desde la raíz del repo (puerto
+3490). Si `claude mcp list` muestra `engram` con `Failed to connect`, pedir al usuario que lo inicie.
+
+- **Antes de una tarea no trivial**: `mcp__engram__search` (modo `hybrid`) para ver si ya existe una
+  decisión, convención o solución documentada sobre el área que se va a tocar.
+- **Al hacer HARVEST**, guardar con `mcp__engram__add_memory` (`source: "claude-code"`) solo cuando
+  sea: una decisión arquitectónica o de diseño no obvia, una convención del proyecto, la causa raíz de
+  un bug difícil, una restricción real del sistema, o un procedimiento repetible. Etiquetar con tags
+  del tema **más** el tag común `memoria-tecnica`.
+- **No guardar**: detalles triviales, estado temporal de una tarea, información redundante con el
+  código o la documentación, secretos o credenciales.
+- Si el hallazgo es derivable leyendo el repo, no es memoria — vive en el código o en `CLAUDE.md`.
+
+## Diagramas con draw.io
+
+Usar `open_drawio_mermaid` para flujos y arquitectura; reservar `open_drawio_xml` para posiciones
+exactas o formas propias de draw.io. Antes del primer diagrama Mermaid de la sesión, llamar a
+`get_drawio_reference` con formato `mermaid`.
+
+- **Diagramas complejos**: pasar `postLayout: "elk"` y agrupar las conexiones por bloque.
+- **Enlaces**: nunca copiar a mano la URL que devuelve la herramienta (el contenido comprimido se daña
+  y draw.io responde `invalid literal/lengths set`).
+- **Verificación**: revisar el resultado visualmente si hay acceso al navegador; si no, decirlo.
+- **Persistencia**: el diagrama abierto no queda guardado; guardar el Mermaid en un archivo si debe
+  conservarse.
+
+## PDF con md2pdf
+
+Usar `validate_markdown` y después `create_pdf_from_markdown` con `inputPath`. Revisar el PDF antes de
+darlo por bueno; si no se puede abrir, decirlo al usuario.
+
+- **Parámetro `markdown`**: es obligatorio aunque se use `inputPath`; pasarlo vacío.
+- **Mermaid**: la validación no reconoce el encabezado `--- config: layout: elk ---`. Generar el PDF
+  desde una copia temporal sin ese encabezado, sin modificar el `.md` original.
+- **Archivo existente**: si el PDF destino ya existe, se crea otro con sufijo (`nombre-1.pdf`).
+  Revisar la ruta devuelta y reemplazar el anterior solo si corresponde.
+- **Actualizaciones**: el PDF no se actualiza solo; regenerarlo cuando cambie el `.md`.
+
+## APIs con Postman
+
+El plugin está instalado pero requiere autenticación (`plugin:postman:postman` → "Needs
+authentication"); el usuario debe autenticarlo antes de usar el MCP.
+
+Para diseñar, probar, simular, documentar o monitorear una API, cargar primero la skill
+`postman:api-engineer`, o directamente la específica si la tarea ya es clara (`postman:api-testing`,
+`postman:api-mocking`, `postman:api-documentation`). Las instrucciones de este archivo tienen
+prioridad sobre las del plugin. Las preguntas simples y los cambios triviales no la necesitan.
+
+- **Cambios compartidos**: confirmar con el usuario antes de crear o modificar recursos en un workspace
+  de Postman, o de publicar documentación o mocks.
+- **Secretos**: no escribir credenciales ni valores de `.env` en colecciones, entornos o ejemplos.
+- **Ambientes reales**: probar endpoints que escriben datos solo con autorización explícita; aplican las
+  restricciones de base de datos de este archivo.
+
+## Navegador con Claude in Chrome
+
+Usarlo para revisar visualmente una página o reproducir un flujo. Cargar primero la skill
+`anthropic-skills:chrome-browser`, llamar a `tabs_context_mcp` y trabajar en una pestaña nueva, salvo
+que el usuario pida usar una existente.
+
+- **Sesión real**: actúa en el Chrome del usuario, con sus sesiones iniciadas. Confirmar antes de enviar
+  formularios, publicar o hacer cambios irreversibles.
+- **Permisos**: si un sitio no está autorizado, pedírselo al usuario; no buscar otra forma de entrar.
+- **Archivos locales**: no abre rutas `file://`, así que un PDF local no se puede revisar por esta vía.
+- **Pestañas con cambios sin guardar**: cerrarlas puede dejar la herramienta sin respuesta. Si ocurre,
+  avisar al usuario para que las cierre.
+- **Diálogos**: evitar acciones que abran `alert` o `confirm`, porque bloquean la extensión.
+- **Límite de intentos**: tras 2 o 3 fallos seguidos, detenerse y explicar qué pasó.
