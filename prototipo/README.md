@@ -4,8 +4,10 @@ Prototipo del reto «Apoyos que se pueden seguir» (track Transparencia, GovTech
 Integra el diseño de la red social Llegó del equipo con el registro único y el flujo de cuatro
 perfiles de `Flujo de llegó.com`: comerciante, fuente de apoyo, funcionarios y ciudadanía.
 
-Todos los datos son ficticios y se generan en el navegador. No hay servidor ni base de datos: el
-estado de la demo se guarda en `localStorage`.
+Los datos son ficticios. La página funciona sola (el estado de la demo se guarda en `localStorage`)
+y, junto con la API de `back/` (Node, sin dependencias, en memoria y sin base de datos), usa el
+registro único, la bitácora sellada en Bitcoin, las cifras reales y la analítica. Al entrar pide un
+usuario y una clave (ver «Acceso temporal»).
 
 ## Cómo abrirlo
 
@@ -17,8 +19,30 @@ docker compose up --build
 ```
 
 Abre http://localhost:8080. El pie de la página dice «API conectada» cuando el backend responde.
-Variables opcionales: `LLEGO_PORT` (puerto local, 8080 por defecto) y `FUNCIONARIOS_TOKEN` (si se
-define, las rutas `/api/funcionarios/*` exigen `Authorization: Bearer <token>`).
+Variables opcionales: `LLEGO_PORT` (puerto local, 8080 por defecto), `FUNCIONARIOS_TOKEN` (token fijo
+para scripts: `Authorization: Bearer <token>`; si existe, también firma las sesiones) y
+`LLEGO_USUARIOS` (ver abajo).
+
+## Acceso temporal
+
+Es un acceso de demostración para el jurado, no un sistema de usuarios. Al abrir la página aparece
+una pantalla de entrada antes de cualquier vista.
+
+- Usuario por defecto: `jurado`, clave `Llego2026` (quemados en `back/src/login.js`).
+- `LLEGO_USUARIOS=usuario:clave,otro:clave2` reemplaza esa lista (la clave puede llevar «:»).
+- `POST /api/login` con `{"usuario", "clave"}` responde un token de sesión firmado con HMAC-SHA256
+  que dura 12 horas; el frontend lo guarda en `sessionStorage` y lo manda en `Authorization: Bearer`.
+  Hay un botón «Cerrar sesión» y un 401 devuelve al login.
+- Máximo 10 intentos fallidos cada 15 minutos por cliente; después responde 429. El cliente se
+  identifica por `cloudfront-viewer-address`, o por el último valor de `x-forwarded-for`, o por la
+  IP del socket.
+- Exigen sesión (o el token fijo): todo `/api/funcionarios/*`, `POST /api/consultas`,
+  `POST /api/entregas` y sus `/confirmar`, `/sin-confirmar` y `/disputa`, `POST /api/bitacora/sellar`
+  y `POST /api/bitacora/demo/*`. Siguen públicas: `GET /api/salud`, `/api/catalogo`, `/api/publico`,
+  `/api/datos-reales`, `/api/programas`, `/api/constancias/:codigo`, las lecturas de
+  `/api/bitacora*`, `POST /api/reportes` y `POST /api/login`.
+- Si la página se sirve sin la API (`python3 -m http.server`), el login se valida en el navegador
+  contra el usuario por defecto para que la demo estática siga funcionando.
 
 Sin Docker:
 
@@ -142,6 +166,7 @@ los funcionarios pueden crear otros (pestaña Programas o `POST /api/funcionario
 | GET | `/api/publico` | Datos abiertos agregados, con la verificación de privacidad |
 | GET | `/api/constancias/:codigo` | Verificar una constancia LG sin datos personales |
 | POST | `/api/reportes` | Reporte anónimo (máximo 3 por dispositivo al día) |
+| POST | `/api/login` | Acceso temporal: `{"usuario", "clave"}` devuelve un token de sesión (429 tras 10 fallos) |
 | POST | `/api/consultas` | Fuente de apoyo: ¿ya tiene un apoyo de este tipo? Responde solo sí o no |
 | POST | `/api/entregas` | Registrar una entrega; genera el código LLEGÓ (en modo demo viene en la respuesta) |
 | POST | `/api/entregas/:id/confirmar` | Confirmar con el código que dicta el comerciante |
@@ -205,4 +230,4 @@ cédula → entrega → código LLEGÓ → verificación pública.
 ## Pendiente
 
 - WhatsApp y SMS están simulados en la página.
-- Falta integrar cifras reales de datos.gov.co y del DANE.
+- El login es temporal (credenciales en el código); antes de un uso real hay que cambiarlo por usuarios institucionales.

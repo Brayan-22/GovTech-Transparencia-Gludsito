@@ -238,7 +238,10 @@
       if (n) bySupport.push({ ciudad: c, tipo_apoyo: s, entregas: cell(n) });
     }
     const byGiver = [];
-    for (const g of GIVERS) {
+    // Todas las fuentes que aparecen en las entregas (no solo las seis fijas), las conocidas primero.
+    const fuentes = [...new Set(deliveries.filter(d => d.status !== 'anulada').map(d => d.giver))];
+    fuentes.sort((a, b) => (GIVERS.indexOf(a) + 1 || 99) - (GIVERS.indexOf(b) + 1 || 99));
+    for (const g of fuentes) {
       const ds = live.filter(d => d.giver === g);
       if (ds.length) byGiver.push({ entidad: g, entregas: cell(ds.length), confirmadas_con_codigo: cell(ds.filter(d => d.confirm === 'si').length), en_disputa: cell(deliveries.filter(d => d.giver === g && d.confirm === 'disputa' && d.status !== 'anulada').length) });
     }

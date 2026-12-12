@@ -108,9 +108,9 @@ variable "ssm_secrets" {
   validation {
     condition = alltrue([
       for s in var.ssm_secrets :
-      contains(["FUNCIONARIOS_TOKEN", "CROMA_API_KEY", "CLICKHOUSE_URL", "CLICKHOUSE_PASSWORD", "CLICKHOUSE_SALT"], s)
+      contains(["FUNCIONARIOS_TOKEN", "CROMA_API_KEY", "CLICKHOUSE_URL", "CLICKHOUSE_PASSWORD", "CLICKHOUSE_SALT", "LLEGO_USUARIOS"], s)
     ])
-    error_message = "Valores permitidos: FUNCIONARIOS_TOKEN, CROMA_API_KEY, CLICKHOUSE_URL, CLICKHOUSE_PASSWORD, CLICKHOUSE_SALT."
+    error_message = "Valores permitidos: FUNCIONARIOS_TOKEN, CROMA_API_KEY, CLICKHOUSE_URL, CLICKHOUSE_PASSWORD, CLICKHOUSE_SALT, LLEGO_USUARIOS."
   }
 }
 

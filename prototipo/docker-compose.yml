@@ -7,6 +7,8 @@ services:
       LLEGO_DEMO: "1"
       # Si se define, las rutas /api/funcionarios exigen «Authorization: Bearer <token>».
       FUNCIONARIOS_TOKEN: ${FUNCIONARIOS_TOKEN:-}
+      # Login temporal: «usuario:clave,usuario2:clave2». Vacío: usuario por defecto del código.
+      LLEGO_USUARIOS: ${LLEGO_USUARIOS:-}
       # Llave de organización de Croma (https://platform.usecroma.com). Sin ella, la
       # verificación en la Registraduría y el RUES funciona en modo simulado.
       CROMA_API_KEY: ${CROMA_API_KEY:-}

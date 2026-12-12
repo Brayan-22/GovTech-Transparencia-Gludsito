@@ -4,11 +4,12 @@ const http = require('node:http');
 const crypto = require('node:crypto');
 const S = require('./store.js');
 const C = require('./core.js');
+const L = require('./login.js');
 
 const PORT = Number(process.env.PORT) || 3000;
 // Modo demo: la respuesta de una entrega incluye el código LLEGÓ para poder probar sin WhatsApp.
 const DEMO = process.env.LLEGO_DEMO !== '0';
-// Si se define, las rutas de funcionarios exigen «Authorization: Bearer <token>».
+// Si se define, también sirve como token fijo para scripts («Authorization: Bearer <token>»).
 const TOKEN = process.env.FUNCIONARIOS_TOKEN || '';
 const MAX_BODY = 16 * 1024;
 const fs = require('node:fs');
@@ -36,14 +37,18 @@ function readJson(req) {
     req.on('error', reject);
   });
 }
+// Acceso temporal de demostración: sesión firmada (POST /api/login) o el token fijo de scripts.
+const auth = L.createAuth({ secreto: TOKEN || undefined });
 const authorized = req => {
-  if (!TOKEN) return true;
   const h = String(req.headers.authorization || '');
-  const a = Buffer.from(h), b = Buffer.from('Bearer ' + TOKEN);
-  return a.length === b.length && crypto.timingSafeEqual(a, b);
+  if (TOKEN) {
+    const a = Buffer.from(h), b = Buffer.from('Bearer ' + TOKEN);
+    if (a.length === b.length && crypto.timingSafeEqual(a, b)) return true;
+  }
+  return h.startsWith('Bearer ') && !!auth.verificar(h.slice(7).trim());
 };
-// Identificador del dispositivo para el límite de reportes: un hash, nunca la IP en claro.
-const clientId = req => crypto.createHash('sha256').update(String(req.headers['x-forwarded-for'] || req.socket.remoteAddress || '')).digest('hex').slice(0, 16);
+// Identificador del dispositivo para el límite de reportes y de login: un hash, nunca la IP en claro.
+const clientId = req => crypto.createHash('sha256').update(L.clientIp(req)).digest('hex').slice(0, 16);
 
 function sendFile(res, type, name, body) {
   res.writeHead(200, { 'Content-Type': type, 'Content-Disposition': `attachment; filename="${name}"`, 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' });
@@ -72,12 +77,14 @@ const routes = [
   ['GET', /^\/api\/constancias\/([A-Za-z0-9-]{4,20})$/, (req, res, m) => out(res, S.constancia(st, m[1]))],
   ['POST', /^\/api\/reportes$/, async (req, res) => out(res, S.reportar(st, await readJson(req), clientId(req)), 201)],
   // Fuentes de apoyo
-  ['POST', /^\/api\/consultas$/, async (req, res) => out(res, S.consulta(st, await readJson(req)))],
-  ['POST', /^\/api\/entregas$/, async (req, res) => out(res, await S.entregar(st, await readJson(req), DEMO), 201)],
-  ['POST', /^\/api\/entregas\/(E\d+)\/confirmar$/, async (req, res, m) => out(res, S.confirmar(st, m[1], (await readJson(req)).codigo))],
-  ['POST', /^\/api\/entregas\/(E\d+)\/sin-confirmar$/, (req, res, m) => out(res, S.sinConfirmar(st, m[1]))],
+  ['POST', /^\/api\/consultas$/, async (req, res) => out(res, S.consulta(st, await readJson(req))), true],
+  ['POST', /^\/api\/entregas$/, async (req, res) => out(res, await S.entregar(st, await readJson(req), DEMO), 201), true],
+  ['POST', /^\/api\/entregas\/(E\d+)\/confirmar$/, async (req, res, m) => out(res, S.confirmar(st, m[1], (await readJson(req)).codigo)), true],
+  ['POST', /^\/api\/entregas\/(E\d+)\/sin-confirmar$/, (req, res, m) => out(res, S.sinConfirmar(st, m[1])), true],
   // Comerciante: «Esto no me llegó»
-  ['POST', /^\/api\/entregas\/(E\d+)\/disputa$/, (req, res, m) => out(res, S.disputar(st, m[1]))],
+  ['POST', /^\/api\/entregas\/(E\d+)\/disputa$/, (req, res, m) => out(res, S.disputar(st, m[1])), true],
+  // Acceso temporal de demostración
+  ['POST', /^\/api\/login$/, async (req, res) => { const b = await readJson(req); return out(res, auth.login(clientId(req), b.usuario, b.clave)); }],
   // Funcionarios
   ['GET', /^\/api\/funcionarios\/auditoria$/, (req, res) => send(res, 200, S.auditoria(st)), true],
   ['GET', /^\/api\/funcionarios\/disputas$/, (req, res) => send(res, 200, S.disputas(st)), true],
@@ -98,7 +105,7 @@ const server = http.createServer(async (req, res) => {
       const m = url.pathname.match(re);
       if (!m) continue;
       if (req.method !== method) continue;
-      if (restricted && !authorized(req)) return send(res, 401, { error: 'Solo funcionarios con usuario institucional.' });
+      if (restricted && !authorized(req)) return send(res, 401, { error: 'Inicia sesión para continuar.' });
       return await fn(req, res, m);
     }
     send(res, 404, { error: 'Ruta no encontrada.' });
@@ -109,11 +116,11 @@ const server = http.createServer(async (req, res) => {
 });
 
 if (require.main === module) {
-  server.listen(PORT, () => console.log(`API de Llegó en el puerto ${PORT}${DEMO ? ' (modo demo)' : ''}${TOKEN ? '' : ' · rutas de funcionarios sin token'}`));
+  server.listen(PORT, () => console.log(`API de Llegó en el puerto ${PORT}${DEMO ? ' (modo demo)' : ''}`));
   const sellar = () => st.bit.sellar().then(s => s && !s.error && console.log(`Sello ${s.i}: actos 1-${s.hasta}, ${s.estado}${s.calendario ? ' en ' + s.calendario : ''}`)).catch(e => console.error('Sello:', e.message));
   sellar();
   setInterval(sellar, SELLO_MIN * 60000).unref();
   const stop = () => server.close(() => process.exit(0));
   process.on('SIGTERM', stop); process.on('SIGINT', stop);
 }
-module.exports = { server };
+module.exports = { server, clientId, auth };

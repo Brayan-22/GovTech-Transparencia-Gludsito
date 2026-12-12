@@ -60,3 +60,4 @@ detectado. Si un cambio de código deja de encontrar alguna, la prueba falla.
 - WhatsApp es una simulación en la página; falta conectarlo a un número real.
 - Los contratos de SECOP se filtran por palabras del objeto; un contrato para comerciantes con otra
   redacción no aparece.
+- El acceso con usuario y clave es temporal y de demostración (credenciales en el código, sesión firmada de 12 h); no sustituye una autenticación institucional.

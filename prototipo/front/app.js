@@ -10,6 +10,45 @@
   const SEED = 2026;
   const DEMO_ID = '9001234567';
   const $ = s => document.querySelector(s);
+  // ---------- acceso temporal de demostración ----------
+  const TOKEN_KEY = 'llego-sesion';
+  // Respaldo cuando la página se sirve sin API (servidor estático): mismo usuario por defecto.
+  const LOCAL_USER = ['jurado', 'Llego2026'];
+  const getToken = () => { try { return sessionStorage.getItem(TOKEN_KEY) || ''; } catch { return ''; } };
+  function lock(msg) {
+    try { sessionStorage.removeItem(TOKEN_KEY); } catch { /* sin sessionStorage */ }
+    document.body.classList.add('locked');
+    const e = $('#loginerr'); if (e) e.textContent = msg || '';
+    const c = $('#lclave'); if (c) c.value = '';
+    const u = $('#lusuario'); if (u) u.focus();
+  }
+  function unlock(token) {
+    try { sessionStorage.setItem(TOKEN_KEY, token); } catch { /* sin sessionStorage */ }
+    document.body.classList.remove('locked');
+    scrollTo(0, 0);
+  }
+  // Todas las llamadas a la API llevan la sesión; un 401 devuelve a la pantalla de acceso.
+  function apiFetch(url, opts = {}) {
+    const t = getToken();
+    const headers = { ...(opts.headers || {}), ...(t ? { Authorization: 'Bearer ' + t } : {}) };
+    return fetch(url, { ...opts, headers }).then(r => { if (r.status === 401) lock('La sesión terminó. Vuelve a entrar.'); return r; });
+  }
+  async function doLogin(f) {
+    const usuario = f.usuario.value.trim(), clave = f.clave.value;
+    const err = $('#loginerr'), btn = f.querySelector('button[type=submit]');
+    err.textContent = ''; btn.disabled = true;
+    try {
+      let r = null, j = null;
+      if (location.protocol.startsWith('http')) {
+        try { r = await fetch('api/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ usuario, clave }) }); j = await r.json(); } catch { r = null; j = null; }
+      }
+      if (r && j && r.ok && j.token) return unlock(j.token);
+      if (r && j && (r.status === 401 || r.status === 429)) { err.textContent = j.error || 'No se pudo entrar.'; return; }
+      // Sin API (servidor estático o archivo local): se valida contra el usuario por defecto.
+      if (usuario === LOCAL_USER[0] && clave === LOCAL_USER[1]) return unlock('local');
+      err.textContent = 'Usuario o clave incorrectos.';
+    } finally { btn.disabled = false; }
+  }
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const pad = n => String(n).padStart(2, '0');
   const today = () => { const d = new Date(); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
@@ -328,17 +367,19 @@
     </div></section>`;
   }
   // Bitácora del proceso sellada en Bitcoin (OpenTimestamps). Se verifica en el navegador.
-  let BIT = null, bitPending = false, bitLocal = null;
+  let BIT = null, bitPending = false, bitLocal = null, bitError = null;
   const ACTO = { entrega: 'Entrega registrada', confirmacion: 'Confirmada con código LLEGÓ', sin_confirmar: 'Quedó sin confirmar', disputa: '«No me llegó»', resolucion: 'Disputa resuelta', duplicado_evitado: 'Duplicado evitado', cedula_bloqueada: 'Cédula bloqueada', programa_creado: 'Programa creado' };
   function loadBit() {
-    if (!API.ok || bitPending) return;
+    if (!API.ok || bitPending || bitError) return;
     bitPending = true;
-    fetch('api/bitacora').then(r => (r.ok ? r.json() : null)).then(j => { BIT = j; bitPending = false; if (view() === 'inicio') keepY(() => {}); }).catch(() => { bitPending = false; });
+    // Si falla se guarda el error y no se reintenta hasta que el usuario regrese al inicio.
+    const fin = (j, err) => { BIT = j; bitError = err; bitPending = false; if (view() === 'inicio') keepY(() => {}); };
+    apiFetch('api/bitacora').then(r => (r.ok ? r.json().then(j => fin(j, null)) : fin(null, 'HTTP ' + r.status))).catch(e => fin(null, e && e.message ? e.message : 'sin conexión'));
   }
   async function verifyLocal() {
     bitLocal = { cargando: true }; keepY(() => {});
     try {
-      const j = await fetch('api/bitacora/eventos').then(r => r.json());
+      const j = await apiFetch('api/bitacora/eventos').then(r => r.json());
       const sha = async t => [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t)))].map(b => b.toString(16).padStart(2, '0')).join('');
       const t0 = performance.now();
       const v = await window.Bitacora.verificarCadena(j.eventos, sha, j.genesis);
@@ -350,7 +391,7 @@
   }
   function chainSec() {
     if (!API.ok) return '';
-    if (!BIT) { loadBit(); return ''; }
+    if (!BIT) { loadBit(); return bitError ? `<section class="band soft" id="s-bitacora"><div class="wrap"><p class="muted small" role="alert">No se pudo cargar la bitácora: ${esc(bitError)}.</p></div></section>` : ''; }
     const v = BIT.verificacion, s = BIT.ultimo_sello;
     const fecha = x => new Date(x).toLocaleString('es-CO', { dateStyle: 'medium', timeStyle: 'short' });
     const estado = s ? (s.estado === 'pendiente_bitcoin' ? `Enviado a OpenTimestamps el ${fecha(s.fecha)}; Bitcoin lo confirma en unas horas; desde ahí nadie puede cambiar lo que pasó antes.` : `Sellado localmente el ${fecha(s.fecha)}; OpenTimestamps no respondió y se reintenta en el próximo sello.`) : 'Aún no hay sello.';
@@ -985,14 +1026,17 @@
     return html.replace(/<section class="band( soft)?" id="(c-[a-z]+)">/g, (m, soft, id) => `<section class="band${show.indexOf(id) === 1 ? ' soft' : ''}" id="${id}"${show.includes(id) ? '' : ' hidden'}>`);
   }
   // Analítica de la API: en ClickHouse Cloud si está configurado, o calculada en memoria.
-  let ANA = null, anaPending = false;
+  let ANA = null, anaPending = false, anaError = null;
   function loadAnalytics() {
-    if (!API.ok || anaPending) return;
+    if (!API.ok || anaPending || anaError) return;
     anaPending = true;
-    fetch('api/funcionarios/analitica').then(r => (r.ok ? r.json() : null)).then(j => { ANA = j; anaPending = false; if (view() === 'coordinacion' && S.ctab === 'analitica') keepY(() => {}); }).catch(() => { anaPending = false; });
+    // Si falla se guarda el error y no se vuelve a pedir hasta que el usuario regrese a la pestaña.
+    const fin = (j, err) => { ANA = j; anaError = err; anaPending = false; if (view() === 'coordinacion' && S.ctab === 'analitica') keepY(() => {}); };
+    apiFetch('api/funcionarios/analitica').then(async r => { if (!r.ok) { let m = 'HTTP ' + r.status; try { m = (await r.json()).error || m; } catch { /* sin cuerpo */ } return fin(null, m); } fin(await r.json(), null); }).catch(e => fin(null, e && e.message ? e.message : 'sin conexión'));
   }
   function analyticsSec() {
     if (!API.ok) return `<section class="band" id="c-analitica"><div class="wrap"><div class="sechead"><h2>Analítica</h2><p class="muted">Necesita la API: abre la página desde <code>docker compose up</code>.</p></div></div></section>`;
+    if (!ANA && anaError) return `<section class="band" id="c-analitica"><div class="wrap"><p class="muted" role="alert">No se pudo cargar la analítica: ${esc(anaError)}. Sal de esta pestaña y vuelve a entrar para reintentar.</p></div></section>`;
     if (!ANA) { loadAnalytics(); return `<section class="band" id="c-analitica"><div class="wrap"><p class="muted">Cargando analítica…</p></div></section>`; }
     const motor = ANA.motor === 'clickhouse' ? 'Calculado en ClickHouse Cloud sobre todos los eventos' : `Calculado en memoria${ANA.error_clickhouse ? ' (ClickHouse no respondió)' : ' (ClickHouse no está configurado)'}`;
     const pct = (a, b) => (b ? Math.round(a / b * 100) : 0);
@@ -1126,7 +1170,7 @@
   async function verifyCed(ced) {
     const c = C.digits(ced);
     let v;
-    if (API.ok) { try { const r = await fetch('api/funcionarios/verificar-cedula', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ cedula: c }) }); v = await r.json(); } catch { v = null; } }
+    if (API.ok) { try { const r = await apiFetch('api/funcionarios/verificar-cedula', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ cedula: c }) }); v = await r.json(); } catch { v = null; } }
     if (!v || v.error) { const s = A.simularRegistraduria(c); v = { estado: c.length < 6 || c.length > 10 ? 'invalida' : !s.found ? 'no_encontrada' : s.status === 'DECEASED' ? 'fallecida' : 'vigente', fuente: 'Registraduría (simulada)' }; }
     S.vres = { ...v, ced: mask(c) };
     save(); render();
@@ -1331,6 +1375,7 @@
     const v = view();
     if (v === 'inicio' && S.steps.entrega) step('verifica');
     if (v === 'comerciante') S.unread = false;
+    bitError = null; anaError = null;
     save(); closeModal(); render(); scrollTo(0, 0);
   }
   window.addEventListener('hashchange', onRoute);
@@ -1341,10 +1386,10 @@
     enter: enterDialog,
     close: closeModal,
     bitverify: () => verifyLocal(),
-    bittamper: () => fetch('api/bitacora/demo/alterar', { method: 'POST' }).then(() => { BIT = null; bitLocal = null; keepY(() => {}); }),
-    bitrestore: () => fetch('api/bitacora/demo/restaurar', { method: 'POST' }).then(() => { BIT = null; bitLocal = null; keepY(() => {}); }),
+    bittamper: () => apiFetch('api/bitacora/demo/alterar', { method: 'POST' }).then(() => { BIT = null; bitLocal = null; keepY(() => {}); }),
+    bitrestore: () => apiFetch('api/bitacora/demo/restaurar', { method: 'POST' }).then(() => { BIT = null; bitLocal = null; keepY(() => {}); }),
     anareload: () => { ANA = null; keepY(() => {}); },
-    ctab: el => { S.ctab = el.dataset.k; save(); const y = scrollY; render(); const h = document.querySelector('#view > section'); scrollTo(0, Math.min(y, h ? h.offsetTop + h.offsetHeight - 70 : 0)); },
+    ctab: el => { S.ctab = el.dataset.k; if (S.ctab !== 'analitica') anaError = null; save(); const y = scrollY; render(); const h = document.querySelector('#view > section'); scrollTo(0, Math.min(y, h ? h.offsetTop + h.offsetHeight - 70 : 0)); },
     jump: el => document.getElementById(el.dataset.to)?.scrollIntoView({ behavior: smooth() }),
     city: el => keepY(() => { S.city = el.dataset.c; save(); }),
     more: () => keepY(() => { more = !more; }),
@@ -1427,7 +1472,7 @@
       const p = { id: 'p' + Date.now(), nombre: v.nombre.trim(), tipo: v.tipo, poblacion: v.poblacion.trim() || 'Por definir', territorios: list(v.territorios), apoyos: list(v.apoyos), regla: v.regla, corte: v.corte || today(), estado: 'Borrador' };
       if (!p.nombre || !p.territorios.length || !p.apoyos.length) return;
       S.programs.push(p); touch(); render(); toast(`Programa «${p.nombre}» creado como borrador`);
-      if (API.ok) fetch('api/funcionarios/programas', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(p) }).catch(() => {});
+      if (API.ok) apiFetch('api/funcionarios/programas', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(p) }).catch(() => {});
     },
     donate: f => {
       const v = Object.fromEntries(new FormData(f));
@@ -1476,10 +1521,13 @@
   $('#modal').addEventListener('click', e => { if (e.target === e.currentTarget) closeModal(); });
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && tourOpen) { tourOpen = false; renderTour(); } });
 
+  $('#loginform').addEventListener('submit', e => { e.preventDefault(); doLogin(e.target); });
+  $('#logout').addEventListener('click', () => lock(''));
+  if (getToken()) document.body.classList.remove('locked'); else $('#lusuario').focus();
   load();
   save();
   render();
   // Si la página se sirve junto con la API (docker compose), se indica en el pie.
   if (location.protocol.startsWith('http')) fetch('datos-reales.json').then(r => (r.ok ? r.json() : null)).then(j => { if (j) { REAL = j; if (view() === 'inicio') keepY(() => {}); } }).catch(() => {});
-  if (location.protocol.startsWith('http')) fetch('api/salud').then(r => (r.ok ? r.json() : null)).then(j => { const f = document.querySelector('footer'); if (j && j.estado === 'ok') { API.ok = true; API.demo = !!j.demo; API.croma = j.croma || 'simulado'; if (view() === 'inicio') keepY(() => {}); if (view() === 'coordinacion' && S.ctab === 'analitica') keepY(() => {}); } if (j && j.estado === 'ok' && f) { const p = document.createElement('p'); p.className = 'small'; p.textContent = `API conectada: ${j.personas} personas en el registro único${j.demo ? ' (modo demo)' : ''}.`; f.querySelector('.wrap, div')?.appendChild(p); } }).catch(() => {});
+  if (location.protocol.startsWith('http')) apiFetch('api/salud').then(r => (r.ok ? r.json() : null)).then(j => { const f = document.querySelector('footer'); if (j && j.estado === 'ok') { API.ok = true; API.demo = !!j.demo; API.croma = j.croma || 'simulado'; if (view() === 'inicio') keepY(() => {}); if (view() === 'coordinacion' && S.ctab === 'analitica') keepY(() => {}); } if (j && j.estado === 'ok' && f) { const p = document.createElement('p'); p.className = 'small'; p.textContent = `API conectada: ${j.personas} personas en el registro único${j.demo ? ' (modo demo)' : ''}.`; f.querySelector('.wrap, div')?.appendChild(p); } }).catch(() => {});
 }
