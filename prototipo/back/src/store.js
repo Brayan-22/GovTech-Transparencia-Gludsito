@@ -5,10 +5,13 @@ const crypto = require('node:crypto');
 const C = require('./core.js');
 const A = require('./anomalias.js');
 const { createCroma } = require('./croma.js');
+const { createClickHouse, CONSULTAS } = require('./clickhouse.js');
 
 const SEED = 2026;
 const GIVERS_ALL = [...C.GIVERS, 'Frutas del Valle', 'Ferretería El Tornillo', 'Fundación Manos Unidas', 'Cooperativa Solidaria del Eje', 'Una persona donante'];
 const AMOUNTS = { 'Kit de mercancía': 'Kit de $ 800.000', 'Capital semilla': '$ 1.500.000', 'Espacio de venta temporal': '3 meses', 'Herramientas de trabajo': 'Kit de herramientas' };
+// Valor en pesos para la analítica (datos sintéticos). Los apoyos en especie sin precio cuentan 0.
+const VALOR_COP = { 'Kit de mercancía': 800000, 'Capital semilla': 1500000, 'Espacio de venta temporal': 0, 'Herramientas de trabajo': 0 };
 const REPORT_LIMIT = 3;
 const REPORT_CATS = ['En mi sector nadie ha recibido', 'Conozco a alguien que no está registrado', 'Esta colecta parece falsa', 'Me cobraron por un apoyo', 'Dicen que me entregaron y no me llegó', 'Se lo dieron a alguien que no es comerciante afectado', 'Otra cosa'];
 
@@ -24,7 +27,7 @@ function createStore(opts = {}) {
   const gen = C.generate(SEED);
   const r = C.rng(SEED + 1);
   const records = gen.records.map(({ _pid, ...x }) => x);
-  const st = { records, deliveries: [], reports: [], access: [], reportsByClient: new Map(), seq: 0, programas: C.PROGRAMS.map(p => ({ ...p })), croma: opts.croma || createCroma() };
+  const st = { records, deliveries: [], reports: [], access: [], reportsByClient: new Map(), seq: 0, programas: C.PROGRAMS.map(p => ({ ...p })), croma: opts.croma || createCroma(), ch: opts.clickhouse || createClickHouse(), eventos: [] };
   // Entregas históricas: parte confirmadas, parte sin confirmar y algunas en disputa.
   const { persons } = C.crossMatch(records);
   for (const p of persons) {
@@ -41,8 +44,25 @@ function createStore(opts = {}) {
   g.deliveries.forEach(d => addDelivery(st, d));
   st.esperado = g.esperado;
   refresh(st);
+  // Historial de eventos para la analítica: una entrega y, si aplica, su confirmación o disputa.
+  for (const d of st.deliveries) {
+    const ts = Date.parse(d.date + 'T15:00:00Z');
+    const base = { ciudad: d.city, lugar: d.place, fuente: d.giver, apoyo: d.support, persona: st.ridToUid[d.rid], valor_cop: VALOR_COP[d.support] };
+    st.eventos.push({ ...base, ts, tipo: 'entrega' });
+    if (d.confirm === 'si') st.eventos.push({ ...base, ts: ts + 36e5, tipo: 'confirmacion' });
+    if (d.confirm === 'disputa') st.eventos.push({ ...base, ts: ts + 864e5, tipo: 'disputa', valor_cop: 0 });
+  }
   return st;
 }
+
+// Cada acción queda como evento en memoria y, si está configurado, en ClickHouse.
+function emitir(st, e) {
+  const ev = { ts: Date.now(), ...e };
+  st.eventos.push(ev);
+  if (st.eventos.length > 50000) st.eventos.splice(0, st.eventos.length - 50000);
+  st.ch.registrar(ev);
+}
+const evDel = (st, d, tipo, extra = {}) => emitir(st, { tipo, ciudad: d.city, lugar: d.place, fuente: d.giver, apoyo: d.support, persona: st.ridToUid[d.rid], valor_cop: VALOR_COP[d.support], ...extra });
 
 function addDelivery(st, d) {
   const id = 'E' + (++st.seq);
@@ -81,6 +101,7 @@ function consulta(st, { cedula, tipo, fuente, lugar }) {
   else out = { resultado: 'no_registrada', mensaje: 'No está en el registro. Puede pedir su registro con autorización; un funcionario lo valida.' };
   st.access.unshift({ ts: Date.now(), fuente, lugar: lugar || '', cedula: mask(ced), resultado: out.resultado });
   st.access.length = Math.min(st.access.length, 500);
+  emitir(st, { tipo: 'consulta', fuente, lugar: lugar || '', apoyo: tipo, resultado: out.resultado, ciudad: r.kind === 'found' ? r.person.city : '', persona: r.kind === 'found' ? r.person.uid : '' });
   return out;
 }
 
@@ -91,13 +112,15 @@ async function entregar(st, { cedula, tipo, fuente, lugar }, demo) {
   if (r.kind !== 'found') return { error: 'La cédula no está en el registro.', status: 404 };
   if (!C.SUPPORTS.includes(tipo) || !fuente) return { error: 'Faltan el tipo de apoyo o la fuente.', status: 400 };
   const chk = C.checkDelivery(dels(st), r.person.uid, tipo, 'same');
-  if (chk.level === 'block') return { error: 'Ya tiene un apoyo de este tipo. Quedó registrado como duplicado evitado.', status: 409 };
+  if (chk.level === 'block') { emitir(st, { tipo: 'duplicado_evitado', ciudad: r.person.city, lugar: lugar || '', fuente, apoyo: tipo, persona: r.person.uid, valor_cop: VALOR_COP[tipo] }); return { error: 'Ya tiene un apoyo de este tipo. Quedó registrado como duplicado evitado.', status: 409 }; }
   // Antes de entregar se verifica la cédula: una cédula cancelada por muerte no recibe.
   const v = await st.croma.verificarCedula(ced);
+  if (v.estado === 'fallecida') emitir(st, { tipo: 'cedula_bloqueada', ciudad: r.person.city, lugar: lugar || '', fuente, apoyo: tipo, persona: r.person.uid, resultado: 'fallecida' });
   if (v.estado === 'fallecida') return { error: 'La Registraduría reporta esta cédula como cancelada por muerte. Un funcionario debe revisar el caso.', status: 409, verificacion: v };
   const del = addDelivery(st, { rid: r.person.records[0], support: tipo, giver: fuente, city: r.person.city, place: lugar || r.person.zone, confirm: null });
   del.otp = String(crypto.randomInt(1000, 10000));
   del.otpTries = 0;
+  evDel(st, del, 'entrega');
   // En producción el código sale por WhatsApp o SMS y nunca en esta respuesta.
   return { id: del.id, constancia: del.code, estado: 'pendiente_codigo', ...(demo ? { codigo_demo: del.otp } : {}) };
 }
@@ -108,12 +131,14 @@ function confirmar(st, id, codigo) {
   if (del.otpTries >= 5) return { error: 'Demasiados intentos. La entrega queda sin confirmar.', status: 429 };
   if (String(codigo || '').trim() !== del.otp) { del.otpTries++; return { error: 'El código no coincide.', status: 422 }; }
   del.confirm = 'si'; delete del.otp;
+  evDel(st, del, 'confirmacion');
   return { id: del.id, constancia: del.code, estado: 'confirmada' };
 }
 function sinConfirmar(st, id) {
   const del = st.deliveries.find(x => x.id === id);
   if (!del) return { error: 'No existe esa entrega.', status: 404 };
   delete del.otp;
+  evDel(st, del, 'sin_confirmar', { valor_cop: 0 });
   return { id: del.id, constancia: del.code, estado: 'sin_confirmar' };
 }
 // El comerciante dice que no le llegó: sale del conteo público hasta que un funcionario resuelva.
@@ -122,6 +147,7 @@ function disputar(st, id) {
   if (!del || del.status === 'anulada') return { error: 'No existe esa entrega.', status: 404 };
   if (del.confirm === 'si') return { error: 'Esa entrega ya se confirmó con código.', status: 409 };
   del.confirm = 'disputa';
+  evDel(st, del, 'disputa', { valor_cop: 0 });
   return { id: del.id, estado: 'en_disputa' };
 }
 
@@ -142,6 +168,7 @@ function reportar(st, { categoria, ciudad, comuna, texto }, client) {
   const id = 'R' + (st.reports.length + 1);
   const rep = { id, code: codeFor(id + Date.now(), 'RP'), category: categoria, city: ciudad, zone: C.ZONES[ciudad].includes(comuna) ? comuna : '', text: String(texto || '').slice(0, 600), status: 'Recibido', date: today() };
   st.reports.push(rep);
+  emitir(st, { tipo: 'reporte', ciudad: ciudad, lugar: rep.zone, resultado: categoria });
   return { codigo: rep.code, estado: rep.status };
 }
 
@@ -188,4 +215,26 @@ function crearPrograma(st, b) {
   return p;
 }
 
-module.exports = { anomalias, verificarCedula, verificarNit, crearPrograma, createStore, publico, consulta, entregar, confirmar, sinConfirmar, disputar, constancia, reportar, auditoria, disputas, resolver, reportesPorComuna, REPORT_CATS, GIVERS_ALL };
+// Analítica: en ClickHouse si está configurado; si no, la misma respuesta calculada en memoria.
+async function analitica(st, contratos = []) {
+  let falla = null;
+  if (st.ch.activo) {
+    try {
+      const [por_ciudad, por_fuente, por_dia, contratado_vs_confirmado] = await Promise.all(Object.values(CONSULTAS).map(q => st.ch.consultar(q)));
+      return { motor: 'clickhouse', por_ciudad, por_fuente, por_dia, contratado_vs_confirmado, envio: st.ch.stats() };
+    } catch (e) { falla = e.message; /* cae a memoria */ }
+  }
+  const ev = st.eventos, num = x => Number(x || 0);
+  const agrupar = (key, f) => { const m = new Map(); for (const e of ev) { const k = key(e); if (!k) continue; if (!m.has(k)) m.set(k, []); m.get(k).push(e); } return [...m].map(([k, xs]) => f(k, xs)); };
+  const cnt = (xs, t) => xs.filter(e => e.tipo === t).length;
+  const sum = (xs, t) => xs.filter(e => e.tipo === t).reduce((a, e) => a + num(e.valor_cop), 0);
+  const por_ciudad = agrupar(e => e.ciudad, (ciudad, xs) => ({ ciudad, entregas: cnt(xs, 'entrega'), confirmadas: cnt(xs, 'confirmacion'), disputas: cnt(xs, 'disputa'), duplicados_evitados: cnt(xs, 'duplicado_evitado'), valor_entregado: sum(xs, 'entrega'), valor_confirmado: sum(xs, 'confirmacion') })).sort((a, b) => a.ciudad.localeCompare(b.ciudad));
+  const por_fuente = agrupar(e => e.fuente, (fuente, xs) => { const n = cnt(xs, 'entrega'), c = cnt(xs, 'confirmacion'); return { fuente, entregas: n, confirmadas: c, pct_confirmado: Math.round(1000 * c / Math.max(n, 1)) / 10 }; }).filter(x => x.entregas >= C.MIN_CELL).sort((a, b) => b.entregas - a.entregas).slice(0, 20);
+  const desde = Date.now() - 60 * 864e5;
+  const por_dia = agrupar(e => (e.ts >= desde ? new Date(e.ts).toISOString().slice(0, 10) : ''), (dia, xs) => ({ dia, entregas: cnt(xs, 'entrega'), confirmadas: cnt(xs, 'confirmacion') })).sort((a, b) => a.dia.localeCompare(b.dia));
+  const contr = {}; contratos.forEach(c => (contr[c.ciudad] = (contr[c.ciudad] || 0) + c.valor));
+  const contratado_vs_confirmado = Object.entries(contr).map(([ciudad, contratado]) => ({ ciudad, contratado, confirmado: (por_ciudad.find(x => x.ciudad === ciudad) || {}).valor_confirmado || 0 })).sort((a, b) => b.contratado - a.contratado);
+  return { motor: 'memoria', ...(falla ? { error_clickhouse: falla } : {}), por_ciudad, por_fuente, por_dia, contratado_vs_confirmado, envio: st.ch.stats() };
+}
+
+module.exports = { analitica, VALOR_COP, anomalias, verificarCedula, verificarNit, crearPrograma, createStore, publico, consulta, entregar, confirmar, sinConfirmar, disputar, constancia, reportar, auditoria, disputas, resolver, reportesPorComuna, REPORT_CATS, GIVERS_ALL };

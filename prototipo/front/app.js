@@ -250,7 +250,7 @@
       </figure>
     </div></section>
     <div class="awning" aria-hidden="true"></div>
-    ${citiesSec()}${reactivSec()}${entitiesSec()}${muroSec()}${feedSec()}${toolsSec()}${privacySec()}`;
+    ${citiesSec()}${reactivSec()}${entitiesSec()}${realSec()}${muroSec()}${feedSec()}${toolsSec()}${privacySec()}`;
   }
   function citiesSec() {
     const rows = C.CITIES.map(city => ({ ...states(city), city, dup: S.events.filter(e => e.type === 'duplicado' && e.city === city).length }));
@@ -304,6 +304,27 @@
       <div class="sechead"><h2>${all.total ? `${pct} % de los comercios que recibieron apoyo${where} ya volvieron a vender` : 'Aún no hay respuestas sobre reactivación'}</h2><p class="muted">Lo cuenta cada comerciante desde su WhatsApp después de recibir. Respondieron ${num(all.total)}.</p></div>
       <div class="big3"><div class="a"><b>${short(all.si)}</b><span>volvieron a vender</span></div><div class="b"><b>${short(all.medias)}</b><span>venden a medias</span></div><div class="c"><b>${short(all.no)}</b><span>todavía no pueden vender</span></div></div>
       ${C.CITIES.map(city => { const x = reopenStats(city); const w = v => (x.total ? v / x.total * 100 : 0); return `<div class="crow"><div class="cname">${esc(city)}</div>${x.total >= C.MIN_CELL ? `<div class="stack3" role="img" aria-label="${esc(city)}: ${x.si} de ${x.total} volvieron a vender"><i class="c" style="width:${w(x.si)}%"></i><i class="m" style="width:${w(x.medias)}%"></i><i class="n" style="width:${w(x.no)}%"></i></div><div class="cmeta"><span><b>${short(x.si)}</b> volvieron</span><span><b>${short(x.medias)}</b> a medias</span><span><b>${short(x.no)}</b> todavía no</span><span>de <b>${x.total}</b> que respondieron</span></div>` : `<div class="cmeta" style="grid-column:auto">Menos de 10 respuestas: no se publica el detalle.</div>`}</div>`; }).join('')}
+    </div></section>`;
+  }
+  // Cifras reales de SECOP II y del DANE (datos-reales.json, generado por back/scripts/actualizar-datos.js).
+  let REAL = null;
+  const mil = v => `$${(v / 1e9).toLocaleString('es-CO', { maximumFractionDigits: 1 })} mil millones`;
+  function realSec() {
+    if (!REAL) return '';
+    const s = REAL.secop, d = REAL.dane;
+    const sum = o => Object.values(o).reduce((a, x) => ({ n: a.n + x.contratos, v: a.v + x.valor }), { n: 0, v: 0 });
+    const ahora = sum(s.urgencia_manifiesta.ahora), antes = sum(s.urgencia_manifiesta.mismo_periodo_2025);
+    const com = s.para_comerciantes;
+    const top = com.lista.filter(x => x.valor >= 1e8).slice(0, 5);
+    return `<section class="band" id="s-real"><div class="wrap">
+      <div class="sechead"><h2>Desde el sismo se firmaron ${num(ahora.n)} contratos de urgencia en las tres ciudades. SECOP dice cuánto se contrató, no a quién le llegó</h2><p class="muted">Datos reales y públicos, no del prototipo. En el mismo periodo de 2025 fueron ${num(antes.n)}.</p></div>
+      <div class="big3"><div class="a"><b>${mil(ahora.v).replace(' mil millones', ' mil M')}</b><span>en contratos de urgencia manifiesta desde el ${esc(s.periodo.desde.split('-').reverse().join('/'))}</span></div><div class="b"><b>${mil(com.valor).replace(' mil millones', ' mil M')}</b><span>en ${com.contratos} contratos para comerciantes y unidades productivas</span></div><div class="c"><b>${num(REAL.reto.unidades_productivas_afectadas_cali)}</b><span>unidades productivas afectadas solo en Cali</span></div></div>
+      <div class="two" style="margin-top:20px">
+        <div><h3>Contratos para comerciantes, según SECOP II</h3>${top.map(x => `<div class="erow"><div class="ehead"><b>${esc(x.entidad.replace(/ - .*/, '').slice(0, 48))}</b><span class="epct">${mil(x.valor).replace(' mil millones', '')}<small> mil M</small></span></div><small class="emeta">${esc(x.ciudad)} · ${esc(x.fecha)} · ${esc(x.objeto.slice(0, 120))}… ${x.url ? `<a href="${esc(x.url)}" target="_blank" rel="noopener">Ver en SECOP</a>` : ''}</small></div>`).join('')}</div>
+        <div><h3>Cuánta gente trabaja en la informalidad</h3>${C.CITIES.map(c => { const x = d.ciudades[c]; return x ? `<div class="erow"><div class="ehead"><b>${esc(c)}</b><span class="epct">${String(x.informalidad_pct).replace('.', ',')} %<small> informal</small></span></div><div class="bar" style="width:${x.informalidad_pct * 2}%"><i class="c" style="width:100%"></i></div><small class="emeta">${num(Math.round(x.informales_miles * 1000))} personas ocupadas en la informalidad · ${esc(x.area)}</small></div>` : ''; }).join('')}
+        <p class="muted small">Llegó conecta lo que se contrató con lo que el comerciante confirma que recibió, con el código LLEGÓ.</p></div>
+      </div>
+      <p class="small muted">Fuentes: <a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.fuente)}</a>, consultado el ${esc(REAL.generado.slice(0, 10))}; <a href="${esc(d.url)}" target="_blank" rel="noopener">${esc(d.fuente)}</a>; <a href="${esc(REAL.reto.url)}" target="_blank" rel="noopener">${esc(REAL.reto.fuente)}</a>.</p>
     </div></section>`;
   }
   function entitiesSec() {
@@ -913,11 +934,36 @@
   }
 
   // ---------- vista de coordinación ----------
-  const CTABS = [['anomalias', 'Anomalías', 'c-anomalias'], ['verificar', 'Evidencias', 'c-verificar'], ['sinapoyo', 'Sin apoyo', 'c-sinapoyo'], ['alertas', 'Alertas', 'c-reportes'], ['registro', 'Registro único', 'c-listas', 'c-revisar'], ['aportes', 'Aportes', 'c-aportes'], ['calidad', 'Calidad y auditoría', 'c-calidad', 'c-regla'], ['programas', 'Programas', 'c-programas']];
+  const CTABS = [['anomalias', 'Anomalías', 'c-anomalias'], ['verificar', 'Evidencias', 'c-verificar'], ['sinapoyo', 'Sin apoyo', 'c-sinapoyo'], ['alertas', 'Alertas', 'c-reportes'], ['registro', 'Registro único', 'c-listas', 'c-revisar'], ['aportes', 'Aportes', 'c-aportes'], ['calidad', 'Calidad y auditoría', 'c-calidad', 'c-regla'], ['analitica', 'Analítica', 'c-analitica'], ['programas', 'Programas', 'c-programas']];
   function coord() {
     const html = coordAll();
     const show = (CTABS.find(t => t[0] === S.ctab) || CTABS[0]).slice(2);
     return html.replace(/<section class="band( soft)?" id="(c-[a-z]+)">/g, (m, soft, id) => `<section class="band${show.indexOf(id) === 1 ? ' soft' : ''}" id="${id}"${show.includes(id) ? '' : ' hidden'}>`);
+  }
+  // Analítica de la API: en ClickHouse Cloud si está configurado, o calculada en memoria.
+  let ANA = null, anaPending = false;
+  function loadAnalytics() {
+    if (!API.ok || anaPending) return;
+    anaPending = true;
+    fetch('api/funcionarios/analitica').then(r => (r.ok ? r.json() : null)).then(j => { ANA = j; anaPending = false; if (view() === 'coordinacion' && S.ctab === 'analitica') keepY(() => {}); }).catch(() => { anaPending = false; });
+  }
+  function analyticsSec() {
+    if (!API.ok) return `<section class="band" id="c-analitica"><div class="wrap"><div class="sechead"><h2>Analítica</h2><p class="muted">Necesita la API: abre la página desde <code>docker compose up</code>.</p></div></div></section>`;
+    if (!ANA) { loadAnalytics(); return `<section class="band" id="c-analitica"><div class="wrap"><p class="muted">Cargando analítica…</p></div></section>`; }
+    const motor = ANA.motor === 'clickhouse' ? 'Calculado en ClickHouse Cloud sobre todos los eventos' : `Calculado en memoria${ANA.error_clickhouse ? ' (ClickHouse no respondió)' : ' (ClickHouse no está configurado)'}`;
+    const pct = (a, b) => (b ? Math.round(a / b * 100) : 0);
+    const cop = v => '$' + Math.round(Number(v) / 1e6).toLocaleString('es-CO') + ' M';
+    const pc = ANA.por_ciudad || [], pf = ANA.por_fuente || [], cv = ANA.contratado_vs_confirmado || [];
+    const maxF = Math.max(1, ...pf.map(x => Number(x.entregas)));
+    return `<section class="band" id="c-analitica"><div class="wrap">
+      <div class="sechead"><h2>Lo contratado, lo entregado y lo confirmado</h2><p class="muted">${motor}. Sin cédulas ni nombres: cada persona es un código irreversible.</p></div>
+      <div class="two">
+        <div><h3>Por ciudad</h3>${pc.map(x => `<div class="erow"><div class="ehead"><b>${esc(x.ciudad)}</b><span class="epct">${pct(Number(x.confirmadas), Number(x.entregas))} %<small> confirmado</small></span></div><small class="emeta">${num(Number(x.entregas))} entregas · ${num(Number(x.confirmadas))} confirmadas · ${num(Number(x.disputas))} en disputa · ${num(Number(x.duplicados_evitados))} duplicados evitados · ${cop(x.valor_confirmado)} confirmados de ${cop(x.valor_entregado)}</small></div>`).join('')}
+        <h3 style="margin-top:20px">Contratado en SECOP frente a confirmado en Llegó</h3>${cv.map(x => `<div class="erow"><div class="ehead"><b>${esc(x.ciudad)}</b><span class="epct">${cop(x.contratado)}<small> contratado</small></span></div><small class="emeta">${cop(x.confirmado)} confirmados con código LLEGÓ (datos de prueba)</small></div>`).join('') || '<p class="muted">Sin contratos cargados.</p>'}</div>
+        <div><h3>Por fuente (10 entregas o más)</h3>${pf.map(x => `<div class="erow"><div class="ehead"><b>${esc(x.fuente)}</b><span class="epct">${String(x.pct_confirmado).replace('.', ',')} %<small> confirmado</small></span></div><div class="bar" style="width:${Math.max(4, Number(x.entregas) / maxF * 100)}%"><i class="c" style="width:${Number(x.pct_confirmado)}%"></i><i class="r" style="width:${100 - Number(x.pct_confirmado)}%"></i></div><small class="emeta">${num(Number(x.entregas))} entregas</small></div>`).join('')}</div>
+      </div>
+      <p class="small muted">Contratos: SECOP II (datos.gov.co). Entregas y confirmaciones: datos sintéticos del prototipo.${ANA.envio && ANA.envio.modo === 'clickhouse' ? ` Eventos enviados a ClickHouse: ${num(ANA.envio.enviados)}.` : ''} <button class="linkbtn" data-act="anareload">Actualizar</button></p>
+    </div></section>`;
   }
   function coordAll() {
     const d = data();
@@ -959,7 +1005,7 @@
         <div class="scroll"><table class="stack"><thead><tr><th>Lista A</th><th>Lista B</th><th>Por qué es la misma persona</th></tr></thead><tbody>${examples.map(m => { const a = recs[m.a], b = recs[m.b]; return `<tr><td><b>${esc(a.name)}</b><br><small class="mono">${diffId(a.id, b.id)}</small><br><small>${esc(a.source)}</small></td><td><b>${esc(b.name)}</b><br><small class="mono">${diffId(b.id, a.id)}</small><br><small>${esc(b.source)}</small></td><td>${esc(m.why)}</td></tr>`; }).join('')}</tbody></table></div>
       </div>
     </div></section>
-    ${anomSec()}${verifySec()}${waitingSec()}${programsSec()}
+    ${anomSec()}${verifySec()}${waitingSec()}${analyticsSec()}${programsSec()}
     <section class="band soft" id="c-revisar"><div class="wrap">
       <div class="sechead"><h2>Lo dudoso no se une solo: lo decide una persona</h2><p class="muted">Cédulas casi iguales con nombres parecidos. El sistema no adivina.</p></div>
       ${d.review.length ? d.review.slice(0, 6).map(x => { const a = recs[x.a], b = recs[x.b]; return `<div class="pair"><div><b>${esc(a.name)}</b><small class="mono">${diffId(a.id, b.id)}</small><small>${esc(a.source)} · ${esc(a.city)}</small></div><div><b>${esc(b.name)}</b><small class="mono">${diffId(b.id, a.id)}</small><small>${esc(b.source)} · ${esc(b.city)}</small></div><p class="muted">${esc(x.why)}</p><div class="row"><button class="btn sm" data-act="decide" data-a="${x.a}" data-b="${x.b}" data-same="1">${ico('merge', 18)} Es la misma persona</button><button class="btn ghost sm" data-act="decide" data-a="${x.a}" data-b="${x.b}" data-same="0">Son personas distintas</button></div></div>`; }).join('') : `<div class="note">${ico('check')}<span>No hay casos pendientes.</span></div>`}
@@ -1250,6 +1296,7 @@
   const ACT = {
     enter: enterDialog,
     close: closeModal,
+    anareload: () => { ANA = null; keepY(() => {}); },
     ctab: el => { S.ctab = el.dataset.k; save(); const y = scrollY; render(); const h = document.querySelector('#view > section'); scrollTo(0, Math.min(y, h ? h.offsetTop + h.offsetHeight - 70 : 0)); },
     jump: el => document.getElementById(el.dataset.to)?.scrollIntoView({ behavior: smooth() }),
     city: el => keepY(() => { S.city = el.dataset.c; save(); }),
@@ -1386,5 +1433,6 @@
   save();
   render();
   // Si la página se sirve junto con la API (docker compose), se indica en el pie.
-  if (location.protocol.startsWith('http')) fetch('api/salud').then(r => (r.ok ? r.json() : null)).then(j => { const f = document.querySelector('footer'); if (j && j.estado === 'ok') { API.ok = true; API.croma = j.croma || 'simulado'; } if (j && j.estado === 'ok' && f) { const p = document.createElement('p'); p.className = 'small'; p.textContent = `API conectada: ${j.personas} personas en el registro único${j.demo ? ' (modo demo)' : ''}.`; f.querySelector('.wrap, div')?.appendChild(p); } }).catch(() => {});
+  if (location.protocol.startsWith('http')) fetch('datos-reales.json').then(r => (r.ok ? r.json() : null)).then(j => { if (j) { REAL = j; if (view() === 'inicio') keepY(() => {}); } }).catch(() => {});
+  if (location.protocol.startsWith('http')) fetch('api/salud').then(r => (r.ok ? r.json() : null)).then(j => { const f = document.querySelector('footer'); if (j && j.estado === 'ok') { API.ok = true; API.croma = j.croma || 'simulado'; if (view() === 'coordinacion' && S.ctab === 'analitica') keepY(() => {}); } if (j && j.estado === 'ok' && f) { const p = document.createElement('p'); p.className = 'small'; p.textContent = `API conectada: ${j.personas} personas en el registro único${j.demo ? ' (modo demo)' : ''}.`; f.querySelector('.wrap, div')?.appendChild(p); } }).catch(() => {});
 }

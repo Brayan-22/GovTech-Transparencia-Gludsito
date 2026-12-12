@@ -10,6 +10,11 @@ services:
       # Llave de organización de Croma (https://platform.usecroma.com). Sin ella, la
       # verificación en la Registraduría y el RUES funciona en modo simulado.
       CROMA_API_KEY: ${CROMA_API_KEY:-}
+      # ClickHouse Cloud (analítica). Vacío: se calcula en memoria.
+      CLICKHOUSE_URL: ${CLICKHOUSE_URL:-}
+      CLICKHOUSE_USER: ${CLICKHOUSE_USER:-default}
+      CLICKHOUSE_PASSWORD: ${CLICKHOUSE_PASSWORD:-}
+      CLICKHOUSE_SALT: ${CLICKHOUSE_SALT:-}
     restart: unless-stopped
 
   front:

@@ -71,3 +71,34 @@ test('se puede crear otro programa (no solo el sismo)', () => {
   assert.equal(p.estado, 'Borrador'); assert.equal(st.programas.length, 4);
   assert.equal(S.crearPrograma(st, { nombre: 'Sin territorio' }).status, 400);
 });
+
+const { createClickHouse } = require('../src/clickhouse.js');
+test('ClickHouse: envía eventos sin datos personales y consulta con SQL fijo', async () => {
+  const calls = [];
+  const fetchImpl = async (url, o) => { calls.push({ url: String(url), o }); return { ok: true, status: 200, text: async () => JSON.stringify({ data: [{ ciudad: 'Cali', entregas: 3 }] }) }; };
+  const ch = createClickHouse({ env: {}, url: 'https://ejemplo.clickhouse.cloud:8443', password: 'x', salt: 's', fetchImpl });
+  assert.equal(ch.modo, 'clickhouse');
+  const st = S.createStore({ croma: createCroma({ apiKey: '' }), clickhouse: ch });
+  const ced = st.records[0].id;
+  await S.entregar(st, { cedula: ced, tipo: 'Capital semilla', fuente: 'Alcaldía de Cali', lugar: 'Centro' }, true).catch(() => {});
+  S.consulta(st, { cedula: ced, tipo: 'Capital semilla', fuente: 'Alcaldía de Cali' });
+  await ch.flush();
+  const ins = calls.find(c => (new URL(c.url).searchParams.get('query') || '').startsWith('INSERT INTO llego.eventos'));
+  assert.ok(ins, 'debió insertar eventos');
+  assert.match(ins.o.headers.Authorization, /^Basic /);
+  assert.ok(!ins.o.body.includes(ced), 'la cédula no sale hacia ClickHouse');
+  for (const n of st.records.slice(0, 50).map(r => r.name)) assert.ok(!ins.o.body.includes(n));
+  const a = await S.analitica(st, []);
+  assert.equal(a.motor, 'clickhouse');
+  assert.deepEqual(a.por_ciudad, [{ ciudad: 'Cali', entregas: 3 }]);
+});
+
+test('ClickHouse apagado: la analítica se calcula en memoria sin red', async () => {
+  const fetchImpl = async () => { throw new Error('no debía salir a la red'); };
+  const st = S.createStore({ croma: createCroma({ apiKey: '' }), clickhouse: createClickHouse({ env: {}, fetchImpl }) });
+  const a = await S.analitica(st, [{ ciudad: 'Cali', valor: 1000 }]);
+  assert.equal(a.motor, 'memoria');
+  assert.ok(a.por_ciudad.length === 3 && a.por_ciudad.every(x => x.entregas > 0));
+  assert.ok(a.por_fuente.every(x => x.entregas >= 10));
+  assert.equal(a.contratado_vs_confirmado[0].ciudad, 'Cali');
+});

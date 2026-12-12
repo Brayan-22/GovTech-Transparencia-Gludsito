@@ -77,3 +77,12 @@ test('entradas inválidas', async () => {
   const res = await fetch(base + '/api/reportes', { method: 'POST', body: '{malo' });
   assert.equal(res.status, 400);
 });
+
+test('datos reales: SECOP y DANE con fuente y enlace', async () => {
+  const r = await call('GET', '/api/datos-reales');
+  assert.equal(r.status, 200);
+  assert.match(r.body.secop.url, /datos\.gov\.co/);
+  assert.match(r.body.dane.url, /dane\.gov\.co/);
+  assert.ok(r.body.secop.para_comerciantes.contratos > 0);
+  assert.ok(r.body.dane.ciudades.Cali.informalidad_pct > 0);
+});

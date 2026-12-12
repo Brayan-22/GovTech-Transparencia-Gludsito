@@ -7,7 +7,9 @@
   "engines": { "node": ">=22" },
   "scripts": {
     "start": "node src/server.js",
-    "test": "node --test test/*.test.js"
+    "test": "node --test test/*.test.js",
+    "datos": "node scripts/actualizar-datos.js",
+    "clickhouse:cargar": "node --env-file=../.env scripts/cargar-clickhouse.js"
   },
   "license": "MIT"
 }

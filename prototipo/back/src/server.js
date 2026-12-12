@@ -11,6 +11,11 @@ const DEMO = process.env.LLEGO_DEMO !== '0';
 // Si se define, las rutas de funcionarios exigen «Authorization: Bearer <token>».
 const TOKEN = process.env.FUNCIONARIOS_TOKEN || '';
 const MAX_BODY = 16 * 1024;
+const fs = require('node:fs');
+const path = require('node:path');
+// Cifras reales (SECOP II y DANE). Se regeneran con «npm run datos».
+const DATOS_FILE = path.join(__dirname, '..', 'data', 'datos-reales.json');
+const datosReales = () => { try { return JSON.parse(fs.readFileSync(DATOS_FILE, 'utf8')); } catch { return null; } };
 
 const st = S.createStore();
 
@@ -39,7 +44,9 @@ const authorized = req => {
 const clientId = req => crypto.createHash('sha256').update(String(req.headers['x-forwarded-for'] || req.socket.remoteAddress || '')).digest('hex').slice(0, 16);
 
 const routes = [
-  ['GET', /^\/api\/salud$/, (req, res) => send(res, 200, { estado: 'ok', demo: DEMO, personas: st.persons.length, croma: st.croma.modo })],
+  ['GET', /^\/api\/salud$/, (req, res) => send(res, 200, { estado: 'ok', demo: DEMO, personas: st.persons.length, croma: st.croma.modo, analitica: st.ch.modo })],
+  ['GET', /^\/api\/datos-reales$/, (req, res) => { const d = datosReales(); return d ? send(res, 200, d) : send(res, 404, { error: 'Aún no hay datos reales: corre npm run datos.' }); }],
+  ['GET', /^\/api\/funcionarios\/analitica$/, async (req, res) => { const d = datosReales(); return send(res, 200, await S.analitica(st, d ? d.secop.para_comerciantes.lista : [])); }, true],
   ['GET', /^\/api\/programas$/, (req, res) => send(res, 200, st.programas)],
   ['GET', /^\/api\/catalogo$/, (req, res) => send(res, 200, { ciudades: C.CITIES, comunas: C.ZONES, tipos_apoyo: C.SUPPORTS, fuentes: S.GIVERS_ALL, categorias_reporte: S.REPORT_CATS, umbral_privacidad: C.MIN_CELL })],
   ['GET', /^\/api\/publico$/, (req, res) => send(res, 200, S.publico(st))],
@@ -61,6 +68,7 @@ const routes = [
   ['POST', /^\/api\/funcionarios\/verificar-cedula$/, async (req, res) => out(res, await S.verificarCedula(st, (await readJson(req)).cedula)), true],
   ['POST', /^\/api\/funcionarios\/verificar-nit$/, async (req, res) => out(res, await S.verificarNit(st, (await readJson(req)).nit)), true],
   ['GET', /^\/api\/funcionarios\/croma$/, (req, res) => send(res, 200, st.croma.stats()), true],
+  ['GET', /^\/api\/funcionarios\/clickhouse$/, (req, res) => send(res, 200, st.ch.stats()), true],
   ['POST', /^\/api\/funcionarios\/programas$/, async (req, res) => out(res, S.crearPrograma(st, await readJson(req)), 201), true]
 ];
 

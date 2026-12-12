@@ -1,0 +1,230 @@
+{
+  "generado": "2026-12-12T22:56:44.606Z",
+  "secop": {
+    "fuente": "SECOP II, contratos electrónicos (datos.gov.co, conjunto jbjy-vk9h)",
+    "url": "https://www.datos.gov.co/Gastos-Gubernamentales/SECOP-II-Contratos-Electr-nicos/jbjy-vk9h",
+    "periodo": {
+      "desde": "2026-08-10",
+      "hasta": "2026-12-12"
+    },
+    "periodo_comparacion": {
+      "desde": "2025-08-10",
+      "hasta": "2025-12-12"
+    },
+    "urgencia_manifiesta": {
+      "ahora": {
+        "Cali": {
+          "contratos": 442,
+          "valor": 127838466938
+        },
+        "Pereira": {
+          "contratos": 78,
+          "valor": 112654723576
+        },
+        "Manizales": {
+          "contratos": 46,
+          "valor": 20168823614
+        }
+      },
+      "mismo_periodo_2025": {
+        "Cali": {
+          "contratos": 8,
+          "valor": 24754599358
+        },
+        "Pereira": {
+          "contratos": 0,
+          "valor": 0
+        },
+        "Manizales": {
+          "contratos": 1,
+          "valor": 17200000
+        }
+      }
+    },
+    "objeto_menciona_sismo": {
+      "contratos": 502,
+      "valor": 174444738215
+    },
+    "para_comerciantes": {
+      "contratos": 13,
+      "valor": 17542828302,
+      "pagado_reportado": 0,
+      "lista": [
+        {
+          "id": "CO1.PCCNTR.9992991",
+          "entidad": "SANTIAGO DE CALI DISTRITO ESPECIAL - SECRETARIA DE DESARROLLO ECONOMICO",
+          "ciudad": "Cali",
+          "objeto": "Prestar los servicios requeridos para la implementación de la línea de Capital Semilla del Programa Fondo Solidario y de Oportunidades; mediante la ejecución de acciones orientadas a la recuperación y fortalecimiento de ",
+          "valor": 9178570453,
+          "pagado_reportado": 0,
+          "fecha": "2026-09-25",
+          "modalidad": "Urgencia manifiesta",
+          "url": "https://community.secop.gov.co/Public/Tendering/OpportunityDetail/Index?noticeUID=CO1.NTC.10961051&isFromPublicArea=True&isModal=true&asPopupView=true"
+        },
+        {
+          "id": "CO1.PCCNTR.10132919",
+          "entidad": "SANTIAGO DE CALI DISTRITO ESPECIAL - SECRETARIA DE DESARROLLO ECONOMICO",
+          "ciudad": "Cali",
+          "objeto": "Contrato interadministrativo para implementar una estrategia de recuperación y activación productiva post sismo en el Distrito de Santiago de Cali; mediante el fortalecimiento de unidades productivas y la gestión estraté",
+          "valor": 3808283049,
+          "pagado_reportado": 0,
+          "fecha": "2026-10-30",
+          "modalidad": "Contratos o convenios Interadministrativos (valor cero)",
+          "url": "https://community.secop.gov.co/Public/Tendering/OpportunityDetail/Index?noticeUID=CO1.NTC.11152432&isFromPublicArea=True&isModal=true&asPopupView=true"
+        },
+        {
+          "id": "CO1.PCCNTR.9960741",
+          "entidad": "MUNICIPIO DE MANIZALES",
+          "ciudad": "Manizales",
+          "objeto": "REALIZAR LA OPERACIÓN LOGISTICA; ADMINISTRATIVA Y FINANCIERA ASOCIADA CON LA ENTREGA DE SUBSIDIOS DE ARRENDAMIENTO A FAMILIAS Y COMERCIANTES AFECTADOS POR EL SISMO DEL 10 DE AGOSTO DE 2026; CORRESPONDIENTES A LOS MESES D",
+          "valor": 3629262000,
+          "pagado_reportado": 0,
+          "fecha": "2026-09-17",
+          "modalidad": "Urgencia manifiesta",
+          "url": "https://community.secop.gov.co/Public/Tendering/OpportunityDetail/Index?noticeUID=CO1.NTC.10916435&isFromPublicArea=True&isModal=true&asPopupView=true"
+        },
+        {
+          "id": "CO1.PCCNTR.9869985",
+          "entidad": "MUNICIPIO DE MANIZALES",
+          "ciudad": "Manizales",
+          "objeto": "PRESTACIÓN DE SERVICIOS LOGÍSTICOS INTEGRALES PARA LA REACTIVACIÓN ECONÓMICA Y REUBICACIÓN TEMPORAL DE EMERGENCIA DE LOS COMERCIANTES; EMPRESARIOS Y EMPRENDEDORES DEL MUNICIPIO DE MANIZALES AFECTADOS POR EL EVENTO TELÚRI",
+          "valor": 399992800,
+          "pagado_reportado": 0,
+          "fecha": "2026-08-27",
+          "modalidad": "Urgencia manifiesta",
+          "url": "https://community.secop.gov.co/Public/Tendering/OpportunityDetail/Index?noticeUID=CO1.NTC.10791082&isFromPublicArea=True&isModal=true&asPopupView=true"
+        },
+        {
+          "id": "CO1.PCCNTR.9857841",
+          "entidad": "MUNICIPIO DE MANIZALES",
+          "ciudad": "Manizales",
+          "objeto": "OTORGAMIENTO Y ADMINISTRACIÓN DE SUBSIDIOS DE ARRENDAMIENTO PARA LA REUBICACIÓN TEMPORAL DE COMERCIANTES PROPIETARIOS Y/O ARRENDATARIOS DE LOCALES COMERCIALES AFECTADOS POR EL MOVIMIENTO SÍSMICO DE MAGNITUD 7.4 OCURRIDO ",
+          "valor": 250000000,
+          "pagado_reportado": 0,
+          "fecha": "2026-08-25",
+          "modalidad": "Urgencia manifiesta",
+          "url": "https://community.secop.gov.co/Public/Tendering/OpportunityDetail/Index?noticeUID=CO1.NTC.10772742&isFromPublicArea=True&isModal=true&asPopupView=true"
+        },
+        {
+          "id": "CO1.PCCNTR.9837785",
+          "entidad": "MUNICIPIO DE MANIZALES",
+          "ciudad": "Manizales",
+          "objeto": "OTORGAMIENTO Y ADMINISTRACIÓN DE SUBSIDIOS DE ARRENDAMIENTO PARA LA REUBICACIÓN TEMPORAL DE COMERCIANTES PROPIETARIOS Y/O ARRENDATARIOS DE LOCALES COMERCIALES AFECTADOS POR EL MOVIMIENTO SÍSMICO DE MAGNITUD 7.4 OCURRIDO ",
+          "valor": 250000000,
+          "pagado_reportado": 0,
+          "fecha": "2026-10-02",
+          "modalidad": "Urgencia manifiesta",
+          "url": "https://community.secop.gov.co/Public/Tendering/OpportunityDetail/Index?noticeUID=CO1.NTC.10745292&isFromPublicArea=True&isModal=true&asPopupView=true"
+        },
+        {
+          "id": "CO1.PCCNTR.10199709",
+          "entidad": "INSTITUTO DE FINANCIAMIENTO PROMOCIÓN Y DESARROLLO DE MANIZALES - INFI-MANIZALES",
+          "ciudad": "Manizales",
+          "objeto": "PRESTAR SERVICIOS PROFESIONALES A INFIMANIZALES PARA COORDINAR TÉCNICA; ADMINISTRATIVA Y OPERATIVAMENTE EL EQUIPO DE APOYO DEL PLAN DE RECUPERACIÓN ENCARGADO DE LA REVISIÓN; VERIFICACIÓN Y CONSOLIDACIÓN DE LAS EVALUACION",
+          "valor": 6000000,
+          "pagado_reportado": 0,
+          "fecha": "2026-11-19",
+          "modalidad": "Servicios profesionales y apoyo a la gestión",
+          "url": "https://community.secop.gov.co/Public/Tendering/OpportunityDetail/Index?noticeUID=CO1.NTC.11245650&isFromPublicArea=True&isModal=true&asPopupView=true"
+        },
+        {
+          "id": "CO1.PCCNTR.10222563",
+          "entidad": "INSTITUTO DE FINANCIAMIENTO PROMOCIÓN Y DESARROLLO DE MANIZALES - INFI-MANIZALES",
+          "ciudad": "Manizales",
+          "objeto": "PRESTAR SERVICIOS DE APOYO A LA GESTIÓN A INFIMANIZALES COMO ASESOR TÉCNICO DEL EQUIPO DE APOYO DEL PLAN DE RECUPERACIÓN; PARA ADELANTAR LA REVISIÓN DE LOS PRESUPUESTOS DE REPOSICIÓN Y LAS VISITAS DE VERIFICACIÓN TÉCNICA",
+          "valor": 4200000,
+          "pagado_reportado": 0,
+          "fecha": "2026-11-25",
+          "modalidad": "Servicios profesionales y apoyo a la gestión",
+          "url": "https://community.secop.gov.co/Public/Tendering/OpportunityDetail/Index?noticeUID=CO1.NTC.11279325&isFromPublicArea=True&isModal=true&asPopupView=true"
+        },
+        {
+          "id": "CO1.PCCNTR.10232429",
+          "entidad": "INSTITUTO DE FINANCIAMIENTO PROMOCIÓN Y DESARROLLO DE MANIZALES - INFI-MANIZALES",
+          "ciudad": "Manizales",
+          "objeto": "PRESTAR SERVICIOS DE APOYO A LA GESTIÓN A INFIMANIZALES COMO ASESOR TÉCNICO DEL EQUIPO DE APOYO DEL PLAN DE RECUPERACIÓN; PARA ADELANTAR LA REVISIÓN DE LOS PRESUPUESTOS DE REPOSICIÓN Y LAS VISITAS DE VERIFICACIÓN TÉCNICA",
+          "valor": 4200000,
+          "pagado_reportado": 0,
+          "fecha": "2026-11-30",
+          "modalidad": "Servicios profesionales y apoyo a la gestión",
+          "url": "https://community.secop.gov.co/Public/Tendering/OpportunityDetail/Index?noticeUID=CO1.NTC.11290274&isFromPublicArea=True&isModal=true&asPopupView=true"
+        },
+        {
+          "id": "CO1.PCCNTR.10228381",
+          "entidad": "INSTITUTO DE FINANCIAMIENTO PROMOCIÓN Y DESARROLLO DE MANIZALES - INFI-MANIZALES",
+          "ciudad": "Manizales",
+          "objeto": "PRESTAR SERVICIOS DE APOYO A LA GESTIÓN A INFIMANIZALES COMO ASESOR TÉCNICO DEL EQUIPO DE APOYO DEL PLAN DE RECUPERACIÓN; PARA ADELANTAR LA REVISIÓN DE LOS PRESUPUESTOS DE REPOSICIÓN Y LAS VISITAS DE VERIFICACIÓN TÉCNICA",
+          "valor": 4200000,
+          "pagado_reportado": 0,
+          "fecha": "2026-11-26",
+          "modalidad": "Servicios profesionales y apoyo a la gestión",
+          "url": "https://community.secop.gov.co/Public/Tendering/OpportunityDetail/Index?noticeUID=CO1.NTC.11285944&isFromPublicArea=True&isModal=true&asPopupView=true"
+        },
+        {
+          "id": "CO1.PCCNTR.10215301",
+          "entidad": "INSTITUTO DE FINANCIAMIENTO PROMOCIÓN Y DESARROLLO DE MANIZALES - INFI-MANIZALES",
+          "ciudad": "Manizales",
+          "objeto": "PRESTAR SERVICIOS DE APOYO A LA GESTIÓN A INFIMANIZALES COMO ASESOR TÉCNICO DEL EQUIPO DE APOYO DEL PLAN DE RECUPERACIÓN; PARA ADELANTAR LA REVISIÓN DE LOS PRESUPUESTOS DE REPOSICIÓN Y LAS VISITAS DE VERIFICACIÓN TÉCNICA",
+          "valor": 4200000,
+          "pagado_reportado": 0,
+          "fecha": "2026-11-24",
+          "modalidad": "Servicios profesionales y apoyo a la gestión",
+          "url": "https://community.secop.gov.co/Public/Tendering/OpportunityDetail/Index?noticeUID=CO1.NTC.11268145&isFromPublicArea=True&isModal=true&asPopupView=true"
+        },
+        {
+          "id": "CO1.PCCNTR.10245617",
+          "entidad": "INSTITUTO DE FINANCIAMIENTO PROMOCIÓN Y DESARROLLO DE MANIZALES - INFI-MANIZALES",
+          "ciudad": "Manizales",
+          "objeto": "PRESTAR SERVICIOS DE APOYO A LA GESTIÓN A INFIMANIZALES COMO ASESOR TÉCNICO DEL EQUIPO DE APOYO DEL PLAN DE RECUPERACIÓN; PARA ADELANTAR LA REVISIÓN DE LOS PRESUPUESTOS DE REPOSICIÓN Y LAS VISITAS DE VERIFICACIÓN TÉCNICA",
+          "valor": 3920000,
+          "pagado_reportado": 0,
+          "fecha": "2026-12-02",
+          "modalidad": "Servicios profesionales y apoyo a la gestión",
+          "url": "https://community.secop.gov.co/Public/Tendering/OpportunityDetail/Index?noticeUID=CO1.NTC.11308770&isFromPublicArea=True&isModal=true&asPopupView=true"
+        },
+        {
+          "id": "CO1.PCCNTR.10135298",
+          "entidad": "INSTITUTO DE FINANCIAMIENTO PROMOCIÓN Y DESARROLLO DE MANIZALES - INFI-MANIZALES",
+          "ciudad": "Manizales",
+          "objeto": "AUNAR ESFUERZOS TÉCNICOS; ADMINISTRATIVOS Y DE INFORMACIÓN ENTRE INFIMANIZALES Y LA CÁMARA DE COMERCIO DE MANIZALES POR CALDAS PARA LA EJECUCIÓN DEL «PLAN DE RECONSTRUCCIÓN Y REACTIVACIÓN ECONÓMICA DE MANIZALES»; EN SU C",
+          "valor": 0,
+          "pagado_reportado": 0,
+          "fecha": "2026-11-05",
+          "modalidad": "Servicios profesionales y apoyo a la gestión",
+          "url": "https://community.secop.gov.co/Public/Tendering/OpportunityDetail/Index?noticeUID=CO1.NTC.11155842&isFromPublicArea=True&isModal=true&asPopupView=true"
+        }
+      ]
+    }
+  },
+  "dane": {
+    "fuente": "DANE, Gran Encuesta Integrada de Hogares (GEIH), anexo de informalidad, trimestre julio-septiembre 2026",
+    "url": "https://www.dane.gov.co/files/operaciones/GEIH/anex-GEIHEISS-jul-sep2026.xlsx",
+    "periodo": "jul-sep 2026",
+    "unidad": "miles de personas",
+    "ciudades": {
+      "Cali": {
+        "area": "Cali A.M. (incluye Yumbo)",
+        "informalidad_pct": 44.5,
+        "ocupados_miles": 1129,
+        "informales_miles": 502.6
+      },
+      "Pereira": {
+        "area": "Pereira A.M. (incluye Dosquebradas y La Virginia)",
+        "informalidad_pct": 38.4,
+        "ocupados_miles": 303.9,
+        "informales_miles": 116.7
+      },
+      "Manizales": {
+        "area": "Manizales A.M. (incluye Villamaría)",
+        "informalidad_pct": 33.9,
+        "ocupados_miles": 241.8,
+        "informales_miles": 82.1
+      }
+    }
+  },
+  "reto": {
+    "fuente": "Reto «Apoyos que se pueden seguir», MinTIC",
+    "url": "https://hack.usecroma.com/retos/apoyos-que-se-pueden-seguir",
+    "unidades_productivas_afectadas_cali": 7263
+  }
+}

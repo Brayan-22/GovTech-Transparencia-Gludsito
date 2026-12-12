@@ -53,6 +53,30 @@ prototipo/
 `core.js` existe una sola vez, en el backend; el frontend lo usa a través del enlace o de la copia
 que hace su Dockerfile.
 
+## Cifras reales
+
+`back/scripts/actualizar-datos.js` consulta SECOP II en datos.gov.co (API pública, sin llave) y
+guarda en `back/data/datos-reales.json` los contratos de urgencia de las tres ciudades desde el
+sismo, comparados con el mismo periodo de 2025, y los contratos para comerciantes con su enlace a
+SECOP. Suma la informalidad del DANE (GEIH jul-sep 2026). La portada los muestra y la API los sirve
+en `GET /api/datos-reales`. Para actualizarlos: `cd back && npm run datos`. Hitos y fuentes en
+`docs/hitos.md`.
+
+## Analítica en ClickHouse Cloud
+
+`back/src/clickhouse.js` envía cada consulta, entrega, confirmación, disputa, duplicado evitado y
+reporte como un evento a ClickHouse Cloud (interfaz HTTPS, en lotes, sin bloquear la API). Los
+eventos no llevan cédulas, nombres ni teléfonos: la persona es un HMAC con sal secreta.
+`GET /api/funcionarios/analitica` (pestaña Analítica) cruza lo contratado en SECOP II con lo
+entregado y lo confirmado. Sin `CLICKHOUSE_URL` calcula lo mismo en memoria.
+
+Para activarlo:
+1. En `prototipo/.env`: `CLICKHOUSE_URL` (servicio «llego» → Connect → HTTPS),
+   `CLICKHOUSE_PASSWORD` y un `CLICKHOUSE_SALT` aleatorio.
+2. Crear las tablas y cargar el historial y los contratos: `cd back && npm run clickhouse:cargar`
+   (esquema en `back/sql/clickhouse.sql`; con `-- --reiniciar` vacía y recarga).
+3. `docker compose up -d`.
+
 ## Detección de anomalías
 
 `back/src/anomalias.js` revisa el registro y las entregas con reglas explicables y estadística
@@ -112,6 +136,8 @@ los funcionarios pueden crear otros (pestaña Programas o `POST /api/funcionario
 | GET | `/api/funcionarios/anomalias` | Cola de anomalías por riesgo y resultado del caso dorado |
 | POST | `/api/funcionarios/verificar-cedula` | Registraduría vía Croma: vigente, fallecida o no encontrada |
 | POST | `/api/funcionarios/verificar-nit` | RUES vía Croma: matrícula activa o no |
+| GET | `/api/funcionarios/analitica` | Por ciudad, por fuente, por día y contratado frente a confirmado |
+| GET | `/api/funcionarios/clickhouse` | Eventos enviados, fallidos y en cola |
 | GET | `/api/funcionarios/croma` | Modo (real o simulado), consultas, caché y cuota restante |
 | GET | `/api/programas` | Programas configurados |
 | POST | `/api/funcionarios/programas` | Crear un programa nuevo |
