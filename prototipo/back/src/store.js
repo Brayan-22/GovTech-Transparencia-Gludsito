@@ -6,6 +6,7 @@ const C = require('./core.js');
 const A = require('./anomalias.js');
 const { createCroma } = require('./croma.js');
 const { createClickHouse, CONSULTAS } = require('./clickhouse.js');
+const { createBitacora } = require('./bitacora.js');
 
 const SEED = 2026;
 const GIVERS_ALL = [...C.GIVERS, 'Frutas del Valle', 'Ferretería El Tornillo', 'Fundación Manos Unidas', 'Cooperativa Solidaria del Eje', 'Una persona donante'];
@@ -27,7 +28,7 @@ function createStore(opts = {}) {
   const gen = C.generate(SEED);
   const r = C.rng(SEED + 1);
   const records = gen.records.map(({ _pid, ...x }) => x);
-  const st = { records, deliveries: [], reports: [], access: [], reportsByClient: new Map(), seq: 0, programas: C.PROGRAMS.map(p => ({ ...p })), croma: opts.croma || createCroma(), ch: opts.clickhouse || createClickHouse(), eventos: [] };
+  const st = { records, deliveries: [], reports: [], access: [], reportsByClient: new Map(), seq: 0, programas: C.PROGRAMS.map(p => ({ ...p })), croma: opts.croma || createCroma(), ch: opts.clickhouse || createClickHouse(), bit: opts.bitacora || createBitacora(), eventos: [] };
   // Entregas históricas: parte confirmadas, parte sin confirmar y algunas en disputa.
   const { persons } = C.crossMatch(records);
   for (const p of persons) {
@@ -52,6 +53,15 @@ function createStore(opts = {}) {
     if (d.confirm === 'si') st.eventos.push({ ...base, ts: ts + 36e5, tipo: 'confirmacion' });
     if (d.confirm === 'disputa') st.eventos.push({ ...base, ts: ts + 864e5, tipo: 'disputa', valor_cop: 0 });
   }
+  // Bitácora del proceso: el historial entra en orden de tiempo, encadenado.
+  const actos = [];
+  for (const d of st.deliveries) {
+    const ts = Date.parse(d.date + 'T15:00:00Z');
+    actos.push([ts, 'entrega', actoEntrega(d)]);
+    if (d.confirm === 'si') actos.push([ts + 36e5, 'confirmacion', { entrega: d.id, metodo: 'código LLEGÓ' }]);
+    if (d.confirm === 'disputa') actos.push([ts + 864e5, 'disputa', { entrega: d.id }]);
+  }
+  actos.sort((a, b) => a[0] - b[0]).forEach(([ts, tipo, datos]) => st.bit.agregar(tipo, datos, ts));
   return st;
 }
 
@@ -62,6 +72,8 @@ function emitir(st, e) {
   if (st.eventos.length > 50000) st.eventos.splice(0, st.eventos.length - 50000);
   st.ch.registrar(ev);
 }
+// Lo que la bitácora guarda de una entrega: el acto, no la persona.
+const actoEntrega = d => ({ entrega: d.id, fuente: d.giver, apoyo: d.support, ciudad: d.city, valor_cop: VALOR_COP[d.support] || 0 });
 const evDel = (st, d, tipo, extra = {}) => emitir(st, { tipo, ciudad: d.city, lugar: d.place, fuente: d.giver, apoyo: d.support, persona: st.ridToUid[d.rid], valor_cop: VALOR_COP[d.support], ...extra });
 
 function addDelivery(st, d) {
@@ -112,15 +124,16 @@ async function entregar(st, { cedula, tipo, fuente, lugar }, demo) {
   if (r.kind !== 'found') return { error: 'La cédula no está en el registro.', status: 404 };
   if (!C.SUPPORTS.includes(tipo) || !fuente) return { error: 'Faltan el tipo de apoyo o la fuente.', status: 400 };
   const chk = C.checkDelivery(dels(st), r.person.uid, tipo, 'same');
-  if (chk.level === 'block') { emitir(st, { tipo: 'duplicado_evitado', ciudad: r.person.city, lugar: lugar || '', fuente, apoyo: tipo, persona: r.person.uid, valor_cop: VALOR_COP[tipo] }); return { error: 'Ya tiene un apoyo de este tipo. Quedó registrado como duplicado evitado.', status: 409 }; }
+  if (chk.level === 'block') { emitir(st, { tipo: 'duplicado_evitado', ciudad: r.person.city, lugar: lugar || '', fuente, apoyo: tipo, persona: r.person.uid, valor_cop: VALOR_COP[tipo] }); st.bit.agregar('duplicado_evitado', { fuente, apoyo: tipo, ciudad: r.person.city }); return { error: 'Ya tiene un apoyo de este tipo. Quedó registrado como duplicado evitado.', status: 409 }; }
   // Antes de entregar se verifica la cédula: una cédula cancelada por muerte no recibe.
   const v = await st.croma.verificarCedula(ced);
-  if (v.estado === 'fallecida') emitir(st, { tipo: 'cedula_bloqueada', ciudad: r.person.city, lugar: lugar || '', fuente, apoyo: tipo, persona: r.person.uid, resultado: 'fallecida' });
+  if (v.estado === 'fallecida') { emitir(st, { tipo: 'cedula_bloqueada', ciudad: r.person.city, lugar: lugar || '', fuente, apoyo: tipo, persona: r.person.uid, resultado: 'fallecida' }); st.bit.agregar('cedula_bloqueada', { fuente, apoyo: tipo, ciudad: r.person.city, motivo: 'Registraduría: cancelada por muerte' }); }
   if (v.estado === 'fallecida') return { error: 'La Registraduría reporta esta cédula como cancelada por muerte. Un funcionario debe revisar el caso.', status: 409, verificacion: v };
   const del = addDelivery(st, { rid: r.person.records[0], support: tipo, giver: fuente, city: r.person.city, place: lugar || r.person.zone, confirm: null });
   del.otp = String(crypto.randomInt(1000, 10000));
   del.otpTries = 0;
   evDel(st, del, 'entrega');
+  st.bit.agregar('entrega', actoEntrega(del));
   // En producción el código sale por WhatsApp o SMS y nunca en esta respuesta.
   return { id: del.id, constancia: del.code, estado: 'pendiente_codigo', ...(demo ? { codigo_demo: del.otp } : {}) };
 }
@@ -132,6 +145,7 @@ function confirmar(st, id, codigo) {
   if (String(codigo || '').trim() !== del.otp) { del.otpTries++; return { error: 'El código no coincide.', status: 422 }; }
   del.confirm = 'si'; delete del.otp;
   evDel(st, del, 'confirmacion');
+  st.bit.agregar('confirmacion', { entrega: del.id, metodo: 'código LLEGÓ' });
   return { id: del.id, constancia: del.code, estado: 'confirmada' };
 }
 function sinConfirmar(st, id) {
@@ -139,6 +153,7 @@ function sinConfirmar(st, id) {
   if (!del) return { error: 'No existe esa entrega.', status: 404 };
   delete del.otp;
   evDel(st, del, 'sin_confirmar', { valor_cop: 0 });
+  st.bit.agregar('sin_confirmar', { entrega: del.id });
   return { id: del.id, constancia: del.code, estado: 'sin_confirmar' };
 }
 // El comerciante dice que no le llegó: sale del conteo público hasta que un funcionario resuelva.
@@ -148,6 +163,7 @@ function disputar(st, id) {
   if (del.confirm === 'si') return { error: 'Esa entrega ya se confirmó con código.', status: 409 };
   del.confirm = 'disputa';
   evDel(st, del, 'disputa', { valor_cop: 0 });
+  st.bit.agregar('disputa', { entrega: del.id });
   return { id: del.id, estado: 'en_disputa' };
 }
 
@@ -156,7 +172,10 @@ const ESTADO = d => (d.status === 'anulada' ? 'anulada' : d.confirm === 'si' ? '
 function constancia(st, code) {
   const del = st.deliveries.find(x => x.code === String(code || '').toUpperCase().trim());
   if (!del) return { error: 'No encontramos esa constancia.', status: 404 };
-  return { constancia: del.code, tipo: del.support, fuente: del.giver, ciudad: del.city, fecha: del.date, estado: ESTADO(del) };
+  const acto = st.bit.eventos.find(e => e.tipo === 'entrega' && e.datos.entrega === del.id);
+  const sello = acto && st.bit.sellos.find(x => x.hasta >= acto.n);
+  return { constancia: del.code, tipo: del.support, fuente: del.giver, ciudad: del.city, fecha: del.date, estado: ESTADO(del),
+    bitacora: acto ? { acto: acto.n, huella: acto.hash, sello: sello ? st.bit.publicoSello(sello) : null } : null };
 }
 
 function reportar(st, { categoria, ciudad, comuna, texto }, client) {
@@ -189,6 +208,7 @@ function resolver(st, id, decision) {
   if (decision === 'entregada') del.confirm = null;
   else if (decision === 'anular') del.status = 'anulada';
   else return { error: 'La decisión debe ser «entregada» o «anular».', status: 400 };
+  st.bit.agregar('resolucion', { entrega: del.id, decision });
   return { id: del.id, estado: ESTADO(del) };
 }
 function reportesPorComuna(st) {
@@ -212,6 +232,7 @@ function crearPrograma(st, b) {
   if (!nombre || !territorios.length || !apoyos.length) return { error: 'El programa necesita nombre, al menos un territorio y un tipo de apoyo.', status: 400 };
   const p = { id: 'p-' + (st.programas.length + 1), nombre, tipo: String(b.tipo || 'Programa social').slice(0, 40), poblacion: String(b.poblacion || '').slice(0, 80), territorios, apoyos, regla: b.regla === 'any' ? 'any' : 'same', corte: /^\d{4}-\d{2}-\d{2}$/.test(b.corte || '') ? b.corte : today(), estado: 'Borrador' };
   st.programas.push(p);
+  st.bit.agregar('programa_creado', { programa: p.id, nombre: p.nombre, territorios: p.territorios.join(', ') });
   return p;
 }
 
@@ -237,4 +258,13 @@ async function analitica(st, contratos = []) {
   return { motor: 'memoria', ...(falla ? { error_clickhouse: falla } : {}), por_ciudad, por_fuente, por_dia, contratado_vs_confirmado, envio: st.ch.stats() };
 }
 
-module.exports = { analitica, VALOR_COP, anomalias, verificarCedula, verificarNit, crearPrograma, createStore, publico, consulta, entregar, confirmar, sinConfirmar, disputar, constancia, reportar, auditoria, disputas, resolver, reportesPorComuna, REPORT_CATS, GIVERS_ALL };
+// ---------- bitácora pública ----------
+function bitacora(st) {
+  const b = st.bit;
+  const ult = b.sellos[b.sellos.length - 1];
+  const porTipo = {};
+  b.eventos.forEach(e => (porTipo[e.tipo] = (porTipo[e.tipo] || 0) + 1));
+  return { total: b.eventos.length, por_tipo: porTipo, verificacion: b.verificar(), ultimo_sello: b.publicoSello(ult), sellos: b.sellos.map(b.publicoSello).reverse().slice(0, 20), sin_sellar: b.eventos.length - (ult ? ult.hasta : 0), ultimos: b.eventos.slice(-12).reverse(), alteracion_demo: b.alterado() ? b.alterado().n : null };
+}
+
+module.exports = { bitacora, analitica, VALOR_COP, anomalias, verificarCedula, verificarNit, crearPrograma, createStore, publico, consulta, entregar, confirmar, sinConfirmar, disputar, constancia, reportar, auditoria, disputas, resolver, reportesPorComuna, REPORT_CATS, GIVERS_ALL };

@@ -415,6 +415,11 @@ dialog::backdrop{background:#021a19a6}
 .deep details{border-color:var(--line)}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 @media(max-width:600px){table{font-size:14px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--muted)}.stack td:empty{display:none}}
+.chain{display:flex;align-items:center;gap:12px;padding:14px 16px;border-radius:14px;margin:0 0 18px;font-weight:600}
+.chain.ok{background:rgba(82,227,173,.14);color:var(--mint,#52e3ad)}.chain.bad{background:rgba(255,107,107,.16);color:#ff8a8a}
+.acts{list-style:none;margin:0;padding:0}.acts li{display:grid;grid-template-columns:auto 1fr auto;gap:10px;padding:8px 0;border-bottom:1px solid rgba(255,255,255,.08);font-size:.92rem}
+.acts code,.hash{font-family:ui-monospace,monospace;font-size:.8rem;opacity:.75;word-break:break-all}
+.btnrow{display:flex;flex-wrap:wrap;gap:10px;margin:14px 0}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head>
@@ -443,6 +448,7 @@ dialog::backdrop{background:#021a19a6}
 <div id="toast" role="status" aria-live="polite"></div>
 <script src="core.js"></script>
 <script src="anomalias.js"></script>
+<script src="bitacora.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

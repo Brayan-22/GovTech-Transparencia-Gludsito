@@ -15,6 +15,9 @@ services:
       CLICKHOUSE_USER: ${CLICKHOUSE_USER:-default}
       CLICKHOUSE_PASSWORD: ${CLICKHOUSE_PASSWORD:-}
       CLICKHOUSE_SALT: ${CLICKHOUSE_SALT:-}
+      # Bitácora: minutos entre sellos en Bitcoin (OpenTimestamps). OTS_DESACTIVADO=1 la deja local.
+      SELLO_MINUTOS: ${SELLO_MINUTOS:-30}
+      OTS_DESACTIVADO: ${OTS_DESACTIVADO:-0}
     restart: unless-stopped
 
   front:

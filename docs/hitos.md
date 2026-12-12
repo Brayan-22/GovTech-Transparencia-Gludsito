@@ -8,7 +8,7 @@ Para verificarlo todo:
 ```bash
 cd prototipo
 docker compose up -d --build     # abre http://localhost:8080
-cd back && npm test              # 17 pruebas automáticas
+cd back && npm test              # 24 pruebas automáticas
 ```
 
 ## Hitos
@@ -27,7 +27,8 @@ cd back && npm test              # 17 pruebas automáticas
 | 10 | **Caso dorado con validador.** Se siembran anomalías conocidas y el detector debe encontrarlas todas. | `GET /api/funcionarios/anomalias` → `caso_dorado.detectados` igual a `esperados` y `faltantes` vacío. | Prueba «el caso dorado se detecta completo» (4 de 4). |
 | 11 | **Cifras reales de datos.gov.co y del DANE.** | Portada, sección de contratos de urgencia. `GET /api/datos-reales`. Para actualizar: `npm run datos`. | Prueba «datos reales: SECOP y DANE con fuente y enlace». Cada contrato enlaza a su página en SECOP. |
 | 12 | **Analítica a escala.** Cada acción es un evento sin datos personales en ClickHouse Cloud; se cruza lo contratado en SECOP con lo confirmado. | Vista *Funcionarios*, pestaña Analítica. `GET /api/funcionarios/analitica` dice si calculó en `clickhouse` o en `memoria`. | Pruebas «ClickHouse: envía eventos sin datos personales y consulta con SQL fijo» y «ClickHouse apagado: la analítica se calcula en memoria sin red». |
-| 13 | **Sirve para cualquier emergencia.** El sismo es un programa; se pueden crear otros. | Vista *Funcionarios*, pestaña Programas. `POST /api/funcionarios/programas`. | Prueba «se puede crear otro programa (no solo el sismo)». |
+| 13 | **Proceso a prueba de alteraciones.** Cada acto se encadena por hash y la huella se sella en Bitcoin con OpenTimestamps. | Portada: «Verificar en mi navegador»; en demo, «simular que alguien cambia una entrega vieja» rompe la cadena en ese acto. Fuera de Llegó: `ots verify` o opentimestamps.org con el sello y el `.ots`. | Pruebas de `test/bitacora.test.js`: encadenado, sin datos personales, alteración detectada, sello con 32 bytes y `.ots` válido, verificación idéntica en el navegador. El primer sello real lo aceptó el calendario de OpenTimestamps y el cliente oficial lo leyó como pendiente en Bitcoin. |
+| 14 | **Sirve para cualquier emergencia.** El sismo es un programa; se pueden crear otros. | Vista *Funcionarios*, pestaña Programas. `POST /api/funcionarios/programas`. | Prueba «se puede crear otro programa (no solo el sismo)». |
 
 ## Caso dorado
 
