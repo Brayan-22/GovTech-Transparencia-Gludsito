@@ -161,7 +161,7 @@
       rule: 'same', avoided: 0, blocked: [], steps: {}, city: 'Todas', unread: false,
       chat: { channel: 'wa', msgs: [], stage: 'new', draft: {}, rid: null, pending: null },
       point: { giver: 'Alcaldía de Cali', support: 'Kit de mercancía', place: 'Galería de Siloé', ced: '', result: null, offer: null },
-      calc: { cost: 1500, price: 3000, fixed: 300000, days: 26 }, ncity: 'Todas',
+      calc: { cost: 1500, price: 3000, fixed: 300000, days: 26 }, ncity: 'Todas', ctab: 'verificar',
       valid: null
     };
   }
@@ -277,6 +277,7 @@
       <text class="t2" x="232" y="300" text-anchor="middle" font-style="italic">río Cauca</text>
     </svg><figcaption>El círculo es el total inscrito; el centro verde, quienes confirmaron que les llegó.</figcaption></figure>`;
   }
+  const short = n => (n > 0 && n < C.MIN_CELL ? '<' + C.MIN_CELL : num(n));
   function reopenStats(city) {
     const d = data(), out = { si: 0, medias: 0, no: 0 }, seen = new Set();
     for (const [rid, v] of Object.entries(S.reopen)) {
@@ -292,9 +293,9 @@
     const pct = all.total ? Math.round(all.si / all.total * 100) : 0;
     const where = S.city === 'Todas' ? '' : ` en ${S.city}`;
     return `<section class="band soft" id="s-reactiva"><div class="wrap">
-      <div class="sechead"><h2>${all.total ? `${pct} % de los comercios que recibieron apoyo${where} ya volvieron a vender` : 'Aún no hay respuestas sobre reactivación'}</h2><p class="muted">No basta con que el apoyo llegue: tiene que servir. Cada comerciante lo cuenta desde su WhatsApp después de recibir. Respondieron ${num(all.total)}.</p></div>
-      <div class="big3"><div class="a"><b>${cell(all.si)}</b><span>volvieron a vender</span></div><div class="b"><b>${cell(all.medias)}</b><span>venden a medias</span></div><div class="c"><b>${cell(all.no)}</b><span>todavía no pueden vender</span></div></div>
-      ${C.CITIES.map(city => { const x = reopenStats(city); const w = v => (x.total ? v / x.total * 100 : 0); return `<div class="crow"><div class="cname">${esc(city)}</div>${x.total >= C.MIN_CELL ? `<div class="stack3" role="img" aria-label="${esc(city)}: ${x.si} de ${x.total} volvieron a vender"><i class="c" style="width:${w(x.si)}%"></i><i class="m" style="width:${w(x.medias)}%"></i><i class="n" style="width:${w(x.no)}%"></i></div><div class="cmeta"><span><b>${cell(x.si)}</b> volvieron</span><span><b>${cell(x.medias)}</b> a medias</span><span><b>${cell(x.no)}</b> todavía no</span><span>de <b>${x.total}</b> que respondieron</span></div>` : `<div class="cmeta" style="grid-column:auto">Menos de 10 respuestas: no se publica el detalle.</div>`}</div>`; }).join('')}
+      <div class="sechead"><h2>${all.total ? `${pct} % de los comercios que recibieron apoyo${where} ya volvieron a vender` : 'Aún no hay respuestas sobre reactivación'}</h2><p class="muted">Lo cuenta cada comerciante desde su WhatsApp después de recibir. Respondieron ${num(all.total)}.</p></div>
+      <div class="big3"><div class="a"><b>${short(all.si)}</b><span>volvieron a vender</span></div><div class="b"><b>${short(all.medias)}</b><span>venden a medias</span></div><div class="c"><b>${short(all.no)}</b><span>todavía no pueden vender</span></div></div>
+      ${C.CITIES.map(city => { const x = reopenStats(city); const w = v => (x.total ? v / x.total * 100 : 0); return `<div class="crow"><div class="cname">${esc(city)}</div>${x.total >= C.MIN_CELL ? `<div class="stack3" role="img" aria-label="${esc(city)}: ${x.si} de ${x.total} volvieron a vender"><i class="c" style="width:${w(x.si)}%"></i><i class="m" style="width:${w(x.medias)}%"></i><i class="n" style="width:${w(x.no)}%"></i></div><div class="cmeta"><span><b>${short(x.si)}</b> volvieron</span><span><b>${short(x.medias)}</b> a medias</span><span><b>${short(x.no)}</b> todavía no</span><span>de <b>${x.total}</b> que respondieron</span></div>` : `<div class="cmeta" style="grid-column:auto">Menos de 10 respuestas: no se publica el detalle.</div>`}</div>`; }).join('')}
     </div></section>`;
   }
   function entitiesSec() {
@@ -305,9 +306,10 @@
     const types = C.SUPPORTS.map(s => ({ s, n: live.filter(x => x.support === s).length }));
     const city = S.city === 'Todas' ? '' : ` en ${S.city}`;
     return `<section class="band" id="s-entidades"><div class="wrap">
-      <div class="sechead"><h2>Cada fuente de apoyo muestra cuánto entregó${city} y cuánto le confirmaron</h2><p class="muted">Alcaldías, Gobierno, fundaciones y donantes privados. La parte verde son entregas confirmadas con el código LLEGÓ que dicta quien recibe; la clara quedó sin confirmar. Las entregas en disputa no cuentan hasta que un funcionario las revisa.</p></div>
+      <div class="sechead"><h2>Cada fuente de apoyo muestra cuánto entregó${city} y cuánto le confirmaron</h2><p class="muted">Alcaldías, Gobierno, fundaciones y donantes privados. Verde: confirmado con el código LLEGÓ. Claro: sin confirmar.</p></div>
       <div class="two">
-        <div>${ents.map(x => { const small = x.n < C.MIN_CELL; return `<div class="erow"><b>${esc(x.g)}</b><span>${small ? `menos de ${C.MIN_CELL} entregas` : `${x.dec ? `${Math.min(100, Math.round(x.n / x.dec * 100))} % de lo declarado · ` : ''}${num(x.n)} entregas · ${Math.round(x.c / x.n * 100)} % confirmadas${x.dp ? ` · ${cell(x.dp)} en disputa` : ''}`}</span><div class="bar" style="width:${Math.max(4, x.n / max * 100)}%">${small ? '<i class="r" style="width:100%"></i>' : `<i class="c" style="width:${x.c / x.n * 100}%"></i><i class="r" style="width:${(x.n - x.c) / x.n * 100}%"></i>`}</div></div>`; }).join('') || '<p class="muted">Aún no hay entregas en esta ciudad.</p>'}</div>
+        <div>${ents.filter(x => x.n >= C.MIN_CELL).map(x => `<div class="erow"><div class="ehead"><b>${esc(x.g)}</b><span class="epct">${Math.round(x.c / x.n * 100)} %<small> confirmado</small></span></div><div class="bar" style="width:${Math.max(4, x.n / max * 100)}%"><i class="c" style="width:${x.c / x.n * 100}%"></i><i class="r" style="width:${(x.n - x.c) / x.n * 100}%"></i></div><small class="emeta">${num(x.n)} entregas${x.dec ? ` · ${Math.min(100, Math.round(x.n / x.dec * 100))} % de lo que declaró` : ''}${x.dp ? ` · ${short(x.dp)} en disputa` : ''}</small></div>`).join('') || '<p class="muted">Aún no hay entregas suficientes para publicar en esta ciudad.</p>'}
+        ${(() => { const sm = ents.filter(x => x.n < C.MIN_CELL); return sm.length ? `<p class="muted small" style="margin:12px 0 0">Con menos de ${C.MIN_CELL} entregas, sin detalle: ${sm.map(x => esc(x.g)).join(', ')}.</p>` : ''; })()}</div>
         <div><h3>Qué se entregó${city}</h3><div class="types">${types.map(t => `<div class="type">${ico(SUP_ICON[t.s], 28)}<b>${t.n && t.n < C.MIN_CELL ? `menos de ${C.MIN_CELL}` : num(t.n)}</b><span>${esc(t.s)}</span></div>`).join('')}</div></div>
       </div>
     </div></section>`;
@@ -325,10 +327,10 @@
     const show = [...open, ...taken, ...done].slice(0, 6);
     const pend = ns.filter(n => n.status === 'verificar').length;
     return `<section class="band soft" id="s-donar"><div class="wrap">
-      <div class="sechead"><h2>A qué se van los recursos: lo que falta para que vuelvan a vender</h2><p class="muted">Cada necesidad se publica solo después de que un funcionario revisa la evidencia: que la persona esté en un censo o listado, y una foto del daño o una visita en terreno. Se muestra lo necesario para vigilar: tipo de negocio, ciudad, qué necesita y quién lo dio. Nunca el nombre, la cédula, la foto ni el barrio.</p></div>
+      <div class="sechead"><h2>A qué se van los recursos: lo que falta para que vuelvan a vender</h2><p class="muted">Solo sale lo que un funcionario verificó con evidencia. Se ve qué se necesita y quién lo dio; nunca quién lo recibe.</p></div>
       <p class="ncount"><span><b>${open.length}</b>verificadas, esperan donante</span><span><b>${taken.length}</b>con donante, en camino</span><span><b>${done.length}</b>confirmadas con código LLEGÓ</span><span><b>${pend}</b>en revisión de evidencia</span></p>
       <div class="needs">${show.map(n => needCard(n, true)).join('') || '<p class="muted">No hay necesidades publicadas en esta ciudad.</p>'}</div>
-      <div class="row" style="margin-top:20px"><a class="btn" href="#punto">${ico('heart')} Ver todas y donar como fuente de apoyo</a><span class="muted small">Donar es gratis y no se manejan pagos en Llegó: se entrega en especie, en la bodega de la ciudad.</span></div>
+      <div class="row" style="margin-top:20px"><a class="btn" href="#punto">${ico('heart')} Ver todas y donar como fuente de apoyo</a><span class="muted small">Se dona en especie; Llegó no maneja dinero.</span></div>
     </div></section>`;
   }
   const stTag = cf => (cf === 'si' ? ['ok', 'Confirmada con código LLEGÓ'] : cf === 'disputa' || cf === 'no' || cf === 'incompleto' ? ['bad', 'En disputa: quien recibió dice que no le llegó'] : ['warn', 'Sin confirmar']);
@@ -495,17 +497,14 @@
       </div>
       <div class="crest">
         <ul class="how">
-          <li>${ico('user')}<span><b>Se inscribe en dos minutos.</b> Escribe, o manda una nota de voz si se le dificulta escribir.</span></li>
-          <li>${ico('merge')}<span><b>No se inscribe dos veces.</b> Si ya estaba en la lista de su alcaldía o de una fundación, el sistema lo reconoce.</span></li>
-          <li>${ico('check')}<span><b>Confirma con su código LLEGÓ.</b> Al recibir, le llega un código de un solo uso y se lo dice a quien entrega. Sin celular, usa su vale impreso.</span></li>
-          <li>${ico('heart')}<span><b>Pide lo que le falta, sin mostrarse.</b> Manda una foto del daño que solo ve el funcionario; verificada, su necesidad sale en el muro sin nombre ni foto.</span></li>
-          <li>${ico('alert')}<span><b>Reclama si no le llegó.</b> Si aparece una entrega que no recibió, responde 6 y queda en disputa.</span></li>
-          <li>${ico('users')}<span><b>Un líder puede inscribir a otros.</b> La opción 5 sirve a las asociaciones de vendedores.</span></li>
+          <li>${ico('user')}<span><b>Se inscribe en dos minutos</b>, escribiendo o con nota de voz. Si ya estaba en una lista, el sistema lo reconoce.</span></li>
+          <li>${ico('check')}<span><b>Confirma con su código LLEGÓ</b> al recibir. Si algo no le llegó, responde 6.</span></li>
+          <li>${ico('heart')}<span><b>Pide lo que le falta sin mostrarse.</b> Su foto solo la ve el funcionario.</span></li>
         </ul>
         ${myNeeds()}
         <h2>Su constancia</h2>
         ${mine.length ? mine.map(x => ticket(x, true)).join('') : `<p class="muted">Aparece aquí cuando le entreguen un apoyo. Puede mostrarla si alguien le pide dinero: los apoyos son gratuitos.</p>`}
-        ${calcCard()}
+        <details class="calcwrap" ${S.calcOpen ? 'open' : ''}><summary>${ico('calc', 20)} Cuentas claras: ¿cuánto debo vender al día?</summary>${calcCard()}</details>
         <div class="note" style="margin-top:18px">${ico('lock')}<span>El comerciante solo ve sus propios datos. Su nombre y su cédula nunca se publican.</span></div>
         <button class="linkbtn" data-act="resetchat">Empezar la conversación de nuevo</button>
       </div>
@@ -743,7 +742,7 @@
         <div class="stat2"><div><b>${tdy.length}</b><span>entregas hoy de ${esc(P.giver)}</span></div><div><b>${dupT}</b><span>duplicados evitados hoy</span></div></div>
         ${logistics()}
         <div><h3>Entregas de hoy</h3>${tdy.length ? `<ul class="list">${tdy.slice().reverse().map(x => { const p = personOfRid(x.rid); return `<li>${ico(SUP_ICON[x.support])}<div><b class="mono">${esc(mask(p?.id || ''))}</b><small>${esc(x.support)} · ${esc(x.code)}</small></div><span class="tag ${x.confirm === 'si' ? 'ok' : x.confirm ? 'bad' : 'warn'}">${x.confirm === 'si' ? 'Confirmada' : x.confirm ? 'Con problema' : 'Por confirmar'}</span></li>`; }).join('')}</ul>` : '<p class="muted">Aún no has registrado entregas hoy.</p>'}</div>
-        <div class="note">${ico('eye')}<span>Solo ves si ya tiene un apoyo de este tipo: sí o no. Nunca de quién ni datos de la persona. Tú decides a quién entregas; el sistema solo advierte duplicidades. Cada consulta queda en la auditoría que revisan los funcionarios.</span></div>
+        <div class="note">${ico('eye')}<span>Tú decides a quién entregas; el sistema solo advierte duplicidades. Cada consulta queda en la auditoría.</span></div>
       </aside>
     </div></section>
     ${needsBoard()}`;
@@ -757,7 +756,7 @@
   function needsBoard() {
     const ns = S.needs.filter(n => n.status === 'abierta' && (S.ncity === 'Todas' || n.city === S.ncity));
     return `<section class="band soft" id="p-donar"><div class="wrap">
-      <div class="sechead"><h2>Declara un aporte para lo que hace falta</h2><p class="muted">Necesidades publicadas por los comercios, sin nombre ni foto. Al declarar, el aporte queda con un código que cualquiera puede seguir.</p></div>
+      <div class="sechead"><h2>Declara un aporte para lo que hace falta</h2><p class="muted">Solo necesidades verificadas. Tu aporte queda con un código que cualquiera puede seguir.</p></div>
       <div class="seg" role="group" aria-label="Ciudad">${['Todas', ...C.CITIES].map(c => `<button data-act="ncity" data-c="${c}" aria-pressed="${S.ncity === c}">${c === 'Todas' ? 'Todas' : c}</button>`).join('')}</div>
       <div class="needs">${ns.map(n => needCard(n, true)).join('') || '<p class="muted">No quedan necesidades sin donante en esta ciudad.</p>'}</div>
     </div></section>`;
@@ -813,7 +812,7 @@
     if (R.kind === 'code' && del) {
       return `<div class="result code"><span class="big">${ico('lock', 32)}</span><h2>Pídele el código LLEGÓ</h2>
         <p>Le acaba de llegar por ${R.notified ? 'WhatsApp' : 'SMS o WhatsApp'} un código de un solo uso. Si no tiene celular, está en el vale impreso que le dio el funcionario.</p>
-        <form class="ced" data-form="otp"><label class="sr" for="otpin">Código LLEGÓ</label><input id="otpin" name="otp" inputmode="numeric" maxlength="4" autocomplete="off" placeholder="4 dígitos" autofocus><button class="btn">${ico('check')} Confirmar entrega</button></form>
+        <form class="ced" data-form="otp"><label class="sr" for="otpin">Código LLEGÓ</label><input id="otpin" name="otp" inputmode="numeric" maxlength="4" autocomplete="off" placeholder="4 dígitos" autofocus><button class="btn">${ico('check')} Confirmar</button></form>
         ${R.err ? `<p class="errline">${ico('x', 18)} Ese código no coincide. Pídeselo otra vez; nunca lo pidas antes ni después de la entrega.</p>` : ''}
         <p class="try">Para probar, el comerciante dicta: <button data-act="otptry" data-c="${esc(del.otp)}">${esc(del.otp)}</button></p>
         <button class="linkbtn" data-act="nocode">No tiene el código: registrar sin confirmar</button>
@@ -903,7 +902,13 @@
   }
 
   // ---------- vista de coordinación ----------
+  const CTABS = [['verificar', 'Evidencias', 'c-verificar'], ['sinapoyo', 'Sin apoyo', 'c-sinapoyo'], ['alertas', 'Alertas', 'c-reportes'], ['registro', 'Registro único', 'c-listas', 'c-revisar'], ['aportes', 'Aportes', 'c-aportes'], ['calidad', 'Calidad y auditoría', 'c-calidad', 'c-regla']];
   function coord() {
+    const html = coordAll();
+    const show = (CTABS.find(t => t[0] === S.ctab) || CTABS[0]).slice(2);
+    return html.replace(/<section class="band( soft)?" id="(c-[a-z]+)">/g, (m, soft, id) => `<section class="band${show.indexOf(id) === 1 ? ' soft' : ''}" id="${id}"${show.includes(id) ? '' : ' hidden'}>`);
+  }
+  function coordAll() {
     const d = data();
     const bySource = {};
     S.records.forEach(r => (bySource[r.source] = (bySource[r.source] || 0) + 1));
@@ -931,7 +936,7 @@
         <div><b>${num(pendN)}</b><span>necesidades por verificar</span></div>
       </div>
     </div></section>
-    <nav class="subnav" aria-label="Secciones de coordinación">${[['c-listas', 'Listas'], ['c-verificar', `Evidencias (${pendN})`], ['c-sinapoyo', 'Sin apoyo'], ['c-revisar', `Por revisar (${d.review.length})`], ['c-reportes', `Alertas (${open + dups.length + stale.length + dispN})`], ['c-aportes', 'Aportes'], ['c-calidad', 'Calidad del cruce'], ['c-regla', 'Regla y bitácora']].map(x => `<button data-act="jump" data-to="${x[0]}">${x[1]}</button>`).join('')}</nav>
+    <nav class="subnav" role="tablist" aria-label="Secciones de funcionarios">${CTABS.map(([k, t, ...ids]) => { const n = { verificar: pendN, alertas: open + dups.length + stale.length + dispN, registro: d.review.length }[k]; return `<button role="tab" data-act="ctab" data-k="${k}" aria-selected="${S.ctab === k}" aria-pressed="${S.ctab === k}">${t}${n ? ` <span class="cnt">${n}</span>` : ''}</button>`; }).join('')}</nav>
     <section class="band" id="c-listas"><div class="wrap two">
       <div><h2>Listas que se cruzan</h2>${Object.entries(bySource).map(([s, n]) => `<div class="srow"><span>${esc(s)}</span><b>${n}</b><div class="bar"><i style="width:${n / maxS * 100}%"></i></div></div>`).join('')}
         <h3 style="margin-top:28px">Últimas inscripciones por canal</h3>${channel.length ? `<ul class="list">${channel.slice(0, 5).map(r => { const p = personOfRid(r.rid); return `<li>${ico(r.source.includes('WhatsApp') ? 'chat' : 'box')}<div><b>${esc(r.name)}</b><small>${esc(r.city)} · ${esc(r.zone)} · ${esc(r.source)}</small></div>${p && p.sources.length > 1 ? '<span class="tag info">Ya estaba en otra lista</span>' : r.valid ? '<span class="tag ok">Validada</span>' : `<button class="btn ghost sm" data-act="validate" data-r="${esc(r.rid)}">Validar</button>`}</li>`; }).join('')}</ul>${toValidate.length ? `<p class="muted small">Quien no aparece en ningún censo se valida con la alcaldía antes de recibir un apoyo público.</p>` : ''}` : '<p class="muted">Aún no hay inscripciones por WhatsApp en esta demo.</p>'}
@@ -1178,6 +1183,7 @@
   const ACT = {
     enter: enterDialog,
     close: closeModal,
+    ctab: el => { S.ctab = el.dataset.k; save(); const y = scrollY; render(); const h = document.querySelector('#view > section'); scrollTo(0, Math.min(y, h ? h.offsetTop + h.offsetHeight - 70 : 0)); },
     jump: el => document.getElementById(el.dataset.to)?.scrollIntoView({ behavior: smooth() }),
     city: el => keepY(() => { S.city = el.dataset.c; save(); }),
     more: () => keepY(() => { more = !more; }),
@@ -1284,6 +1290,7 @@
     const f = FORM[e.target.dataset.form];
     if (f) { e.preventDefault(); f(e.target); }
   });
+  document.addEventListener('toggle', e => { if (e.target.classList?.contains('calcwrap')) { S.calcOpen = e.target.open; save(); } }, true);
   document.addEventListener('input', e => {
     const k = e.target.dataset?.calc;
     if (!k) return;
