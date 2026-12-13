@@ -164,6 +164,7 @@ los funcionarios pueden crear otros (pestaña Programas o `POST /api/funcionario
 | GET | `/api/salud` | Estado del servicio |
 | GET | `/api/catalogo` | Ciudades, comunas, tipos de apoyo, fuentes y categorías de reporte |
 | GET | `/api/publico` | Datos abiertos agregados, con la verificación de privacidad |
+| GET | `/api/apoyo-ejemplo` | Código (`{ constancia }`) de una entrega sembrada, confirmada y en el primer sello, para probar «Sigue tu apoyo» sin hacer una entrega; no gasta el límite de constancias |
 | GET | `/api/constancias/:codigo` | «Sigue tu apoyo»: los seis pasos de una constancia `LG-XXXX-XXXX` con sus huellas, sin datos personales (bloquea 10 min tras 15 códigos inexistentes) |
 | GET | `/api/abiertos/tablero.csv` y `.json` | Datos abiertos: tablero agregado (mínimo 10 personas por grupo) |
 | GET | `/api/abiertos/bitacora.csv` y `.json` | Datos abiertos: bitácora completa para recalcular la cadena |
@@ -208,7 +209,7 @@ el resto de vistas a estas rutas es el siguiente paso.
   - **Ciudadanía** (página pública): comercios esperando por ciudad y comuna, mapa, reactivación
     («¿volvieron a vender?»), % entregado frente a lo declarado y % confirmado por fuente, disputas,
     muro de necesidades verificadas con lo mínimo (tipo de negocio, ciudad, qué necesita, qué
-    evidencia se revisó y quién lo dio), verificación de constancias (LG) y aportes (AP), reportes
+    evidencia se revisó y quién lo dio), «Sigue un apoyo» (portada, segunda sección: con el botón «Probar con un apoyo de ejemplo»), reportes
     anónimos (límite de 3 por día y dispositivo) y guía de dónde denunciar. Los grupos de menos de 10
     personas no se publican con su número exacto.
   - **Comerciante**: simulador de WhatsApp y SMS. Se inscribe, pide lo que necesita con una foto

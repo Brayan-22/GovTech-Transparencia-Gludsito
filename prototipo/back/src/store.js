@@ -16,7 +16,10 @@ const VALOR_COP = { 'Kit de mercancía': 800000, 'Capital semilla': 1500000, 'Es
 const REPORT_LIMIT = 3;
 const REPORT_CATS = ['En mi sector nadie ha recibido', 'Conozco a alguien que no está registrado', 'Esta colecta parece falsa', 'Me cobraron por un apoyo', 'Dicen que me entregaron y no me llegó', 'Se lo dieron a alguien que no es comerciante afectado', 'Otra cosa'];
 
-const today = () => new Date().toISOString().slice(0, 10);
+// Las fechas que se muestran van en hora de Colombia (UTC-5, sin horario de verano): a las 7 p. m. ya es «mañana» en UTC.
+const TZ = 'America/Bogota';
+const diaCO = ts => new Date(ts).toLocaleDateString('en-CA', { timeZone: TZ });
+const today = () => diaCO(Date.now());
 const mask = id => (id ? id.slice(0, 1) + '•••••' + id.slice(-4) : '');
 const LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
 function codeFor(id, pre) {
@@ -77,6 +80,12 @@ function createStore(opts = {}) {
     if (d.confirm === 'disputa') actos.push([ts + 864e5, 'disputa', { entrega: d.id }]);
   }
   actos.sort((a, b) => a[0] - b[0]).forEach(([ts, tipo, datos]) => st.bit.agregar(tipo, datos, ts));
+  // Apoyo de ejemplo para probar «Sigue tu apoyo» sin tener que hacer una entrega: una entrega sembrada,
+  // confirmada, con cédula vigente y sin repetir, que ya está en la bitácora y entra en el primer sello.
+  const ds = dels(st);
+  const ej = ds.find(d => d.confirm === 'si' && d.status !== 'anulada' && !ds.some(x => x.id !== d.id && x.uid === d.uid && x.support === d.support)
+    && st.persons.some(p => p.uid === d.uid && (r => r.found && r.status !== 'DECEASED')(A.simularRegistraduria(p.id))));
+  st.ejemploId = ej ? ej.id : null;
   return st;
 }
 
@@ -202,10 +211,16 @@ function disputar(st, id) {
   return { id: del.id, estado: 'en_disputa' };
 }
 
+// Código de la entrega de ejemplo (solo el código: ni persona ni punto de entrega).
+function apoyoEjemplo(st) {
+  const d = st.deliveries.find(x => x.id === st.ejemploId);
+  return d ? { constancia: d.code } : { error: 'No hay un apoyo de ejemplo disponible.', status: 404 };
+}
+
 const ESTADO = d => (d.status === 'anulada' ? 'anulada' : d.confirm === 'si' ? 'confirmada' : d.confirm === 'disputa' ? 'en_disputa' : 'sin_confirmar');
 // Verificación pública de una constancia: sin datos personales. Se arma campo por campo (nunca se copia la
 // entrega entera: lleva el código LLEGÓ, el punto exacto de entrega y la referencia al registro de la persona).
-function constancia(st, code) {
+function constancia(st, code, { selloMin = 30 } = {}) {
   const del = st.deliveries.find(x => x.code === String(code || '').toUpperCase().trim());
   if (!del) return { error: 'No encontramos esa constancia.', status: 404 };
   const actos = st.bit.eventos.filter(e => e.datos && e.datos.entrega === del.id);
@@ -241,9 +256,9 @@ function constancia(st, code) {
     : { estado: 'pendiente', detalle: 'Sin confirmar: todavía no consta que el comerciante dictara su código LLEGÓ.' };
 
   // Paso 6: nunca se marca «confirmado en Bitcoin»; la API no consulta la cadena, solo sabe si el calendario aceptó el sello.
-  const paso6 = !sello ? { estado: 'pendiente', detalle: 'Todavía no hay un sello que cubra estos actos; la bitácora se sella cada cierto tiempo.' }
-    : sello.estado === 'pendiente_bitcoin' ? { estado: 'pendiente', detalle: `Sello ${sello.i} enviado a OpenTimestamps: pendiente de confirmación en Bitcoin (tarda unas horas).` }
-    : { estado: 'pendiente', detalle: `Sello ${sello.i} guardado solo en el servidor: OpenTimestamps no respondió y se reintenta en el próximo sello.` };
+  const paso6 = !sello ? { estado: 'pendiente', detalle: `Todavía no hay un sello que cubra estos actos. La bitácora se sella cada ${selloMin} minutos si hubo actos nuevos: la huella se agrupa en el próximo sello y se envía a OpenTimestamps, que la ancla en Bitcoin.` }
+    : sello.estado === 'pendiente_bitcoin' ? { estado: 'pendiente', detalle: `La huella ya se envió a OpenTimestamps en el sello ${sello.i}; Bitcoin la confirma en unas horas. Esta página no consulta la cadena de Bitcoin: hasta entonces el sello sirve para comprobar que nadie lo cambió, pero aún no tiene la prueba de Bitcoin.` }
+    : { estado: 'pendiente', detalle: `El sello ${sello.i} quedó guardado solo en el servidor: OpenTimestamps no respondió. Se reintenta en el próximo sello (cada ${selloMin} minutos si hay actos nuevos) y todavía no hay prueba de Bitcoin.` };
 
   const pasos = [
     { id: 'inscrito', titulo: 'Inscrito en el registro único', estado: 'hecho', detalle: 'El comercio está en el registro único de Manizales, Pereira y Cali. La entrega solo se registra si ya estaba inscrito.', ...ref(entrega) },
@@ -331,7 +346,7 @@ async function analitica(st, contratos = []) {
   const por_ciudad = agrupar(e => e.ciudad, (ciudad, xs) => ({ ciudad, entregas: cnt(xs, 'entrega'), confirmadas: cnt(xs, 'confirmacion'), disputas: cnt(xs, 'disputa'), duplicados_evitados: cnt(xs, 'duplicado_evitado'), valor_entregado: sum(xs, 'entrega'), valor_confirmado: sum(xs, 'confirmacion') })).sort((a, b) => a.ciudad.localeCompare(b.ciudad));
   const por_fuente = agrupar(e => e.fuente, (fuente, xs) => { const n = cnt(xs, 'entrega'), c = cnt(xs, 'confirmacion'); return { fuente, entregas: n, confirmadas: c, pct_confirmado: Math.round(1000 * c / Math.max(n, 1)) / 10 }; }).filter(x => x.entregas >= C.MIN_CELL).sort((a, b) => b.entregas - a.entregas).slice(0, 20);
   const desde = Date.now() - 60 * 864e5;
-  const por_dia = agrupar(e => (e.ts >= desde ? new Date(e.ts).toISOString().slice(0, 10) : ''), (dia, xs) => ({ dia, entregas: cnt(xs, 'entrega'), confirmadas: cnt(xs, 'confirmacion') })).sort((a, b) => a.dia.localeCompare(b.dia));
+  const por_dia = agrupar(e => (e.ts >= desde ? diaCO(e.ts) : ''), (dia, xs) => ({ dia, entregas: cnt(xs, 'entrega'), confirmadas: cnt(xs, 'confirmacion') })).sort((a, b) => a.dia.localeCompare(b.dia));
   const contr = {}; contratos.forEach(c => (contr[c.ciudad] = (contr[c.ciudad] || 0) + c.valor));
   const contratado_vs_confirmado = Object.entries(contr).map(([ciudad, contratado]) => ({ ciudad, contratado, confirmado: (por_ciudad.find(x => x.ciudad === ciudad) || {}).valor_confirmado || 0 })).sort((a, b) => b.contratado - a.contratado);
   return { motor: 'memoria', ...(falla ? { error_clickhouse: falla } : {}), por_ciudad, por_fuente, por_dia, contratado_vs_confirmado, envio: st.ch.stats() };
@@ -381,4 +396,4 @@ function abiertos(st, que, formato) {
   return { nombre: 'llego-bitacora.' + formato, cuerpo: json ? JSON.stringify({ genesis: '0'.repeat(64), eventos: st.bit.eventos }, null, 2) : csv(BITACORA_COLS, bitacoraFilas(st)) };
 }
 
-module.exports = { csv, entregarEspejo, abiertos, bitacora, analitica, VALOR_COP, anomalias, verificarCedula, verificarNit, crearPrograma, createStore, publico, consulta, entregar, confirmar, sinConfirmar, disputar, constancia, reportar, auditoria, disputas, resolver, reportesPorComuna, REPORT_CATS, GIVERS_ALL };
+module.exports = { csv, apoyoEjemplo, diaCO, entregarEspejo, abiertos, bitacora, analitica, VALOR_COP, anomalias, verificarCedula, verificarNit, crearPrograma, createStore, publico, consulta, entregar, confirmar, sinConfirmar, disputar, constancia, reportar, auditoria, disputas, resolver, reportesPorComuna, REPORT_CATS, GIVERS_ALL };

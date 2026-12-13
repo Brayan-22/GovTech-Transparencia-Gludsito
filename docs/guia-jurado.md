@@ -19,7 +19,7 @@ citan por su nombre en `prototipo/back/test/`.
 
 | Qué pide | Dónde se ve | Cómo se comprueba |
 |---|---|---|
-| Seguir un apoyo de principio a fin | **Sigue tu apoyo**: portada → «Sigue un apoyo», o el botón «Sigue tu apoyo paso a paso» en la constancia. Seis pasos: inscrito → cédula verificada → cruzado sin duplicados → entregado → confirmado por el comerciante → sellado | `GET /api/constancias/:codigo`. Prueba «constancia: pasos con huellas y sin cédula, nombre, teléfono, código LLEGÓ ni lugar exacto» |
+| Seguir un apoyo de principio a fin | **Sigue tu apoyo**: portada → «Sigue un apoyo» (botón del titular y segunda sección) → «Probar con un apoyo de ejemplo» (usa `GET /api/apoyo-ejemplo`, una entrega sembrada y ya sellada), o el botón «Sigue tu apoyo paso a paso» en la constancia. Seis pasos: inscrito → cédula verificada → cruzado sin duplicados → entregado → confirmado por el comerciante → sellado | `GET /api/constancias/:codigo`. Prueba «constancia: pasos con huellas y sin cédula, nombre, teléfono, código LLEGÓ ni lugar exacto» |
 | Que el comerciante sepa en qué va | Vista *Comerciante*: escribir `hola`, luego `estado`; si no recibió, «No me llegó» | Prueba «disputa sale del conteo y la resuelve un funcionario» y «constancia: refleja disputa y anulación tal cual» |
 | Que el informal, hoy por fuera de los registros, quede identificado | Inscripción por chat (WhatsApp o SMS sin datos) y verificación de la cédula en la Registraduría | Vista *Funcionarios*: la lista de quienes **siguen sin apoyo**, por ciudad |
 
@@ -59,7 +59,7 @@ En la demo, la historia completa se recorre en cinco minutos:
 
 1. Vista *Comerciante*: se inscribe por chat.
 2. Vista *Fuente de apoyo*: la alcaldía consulta su cédula, entrega y él dicta su código LLEGÓ.
-3. «Sigue tu apoyo»: ve los seis pasos y comprueba que nadie los cambió.
+3. «Sigue tu apoyo»: ve los seis pasos y comprueba que nadie los cambió (sin entrega propia, sirve «Probar con un apoyo de ejemplo»).
 4. Portada: la ciudadanía ve la entrega reflejada en el tablero agregado y puede reportar algo raro.
 
 ## Límites conocidos

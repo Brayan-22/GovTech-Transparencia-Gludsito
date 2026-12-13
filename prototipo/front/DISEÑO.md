@@ -38,11 +38,14 @@ Verde azulado de la marca, en claro y oscuro con `light-dark()`. Cada color tien
 | `--btn`, `--btnh` | Botón primario y la cifra destacada de un tablero (`.kpis .hl`). |
 | `--acc` | Enlaces, iconos y foco sobre fondo claro. |
 | `--ok`, `--warn`, `--bad` (+ `bg`) | Estados: puede recibir / revisar / no entregar. Los pendientes de las pestañas van en ámbar. |
+| `--wait` (ocre) | «Esperando / falta»: la parte de una barra `.stack3`, del mapa y de la leyenda que aún no recibió, y los cuadros en espera del titular (`#ffb38c` al 55 % sobre el verde). Sin texto encima. |
+| `--track` | Fondo neutro de las barras de avance que no significan «falta» (`.erow`, `.srow`) y de las etiquetas de paso. |
 | `--warm` | «Todavía no puede vender» y «sin donante». |
 | `--bg`, `--soft`, `--line`, `--ink`, `--muted` | Superficies y texto. |
 
 Reglas:
 
+- El menta dice «llegó», el ocre dice «falta»: nunca al revés, y el neutro (`--track`) no se usa para «esperando».
 - El menta no se usa para resaltar una cifra cualquiera: si no significa «confirmado», va en neutro.
 - La cabecera clara es la página pública; la cabecera verde profundo es un perfil de trabajo.
 - Texto sobre un color de estado usa `var(--bg)` (no `#fff`): así cumple contraste en ambos temas.
@@ -68,7 +71,7 @@ Reglas:
 
 ## Componentes y estados
 
-- **Cabecera**: en la portada, logo + secciones + «Elegir perfil». Bajo 1080 px las secciones van en
+- **Cabecera**: en la portada, logo + secciones + «Elegir perfil». Bajo 1840 px las secciones van en
   una fila que se desliza; en celular esa fila queda fija y la del logo se va al bajar. En un perfil,
   el botón dice la vista actual en celular («Funcionarios ▾») y «Cambiar de vista» en escritorio.
 - **Resultado de la consulta** (`.result`): icono, color y primeras palabras dicen lo mismo

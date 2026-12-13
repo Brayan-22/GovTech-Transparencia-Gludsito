@@ -332,3 +332,39 @@ test('csv(): comillas, comas, saltos de línea, tildes y fórmulas se escapan bi
   assert.deepEqual(f[2], ["'=SUMA(A1)", ' con espacio', '']);
   assert.deepEqual(f[3], ["'-1+2", 'ñandú', '-3']);
 });
+
+test('apoyo de ejemplo: público, confirmado, sellado y sin datos personales; no gasta el límite de constancias', async () => {
+  const sinSesion = { Authorization: '' };
+  const ej = await call('GET', '/api/apoyo-ejemplo', null, sinSesion);
+  assert.equal(ej.status, 200);
+  assert.deepEqual(Object.keys(ej.body), ['constancia']);
+  assert.match(ej.body.constancia, /^LG-[A-Z2-9]{4}-[A-Z2-9]{4}$/);
+  // Sellar los actos sembrados, como hace el servidor al arrancar (OTS desactivado: queda en el servidor).
+  await call('POST', '/api/bitacora/sellar');
+  const c = await call('GET', `/api/constancias/${ej.body.constancia}`, null, sinSesion);
+  assert.equal(c.status, 200);
+  assert.equal(c.body.estado, 'confirmada');
+  assert.ok(c.body.sello && c.body.sello.i === 1, 'está en el primer sello');
+  assert.ok(c.body.bitacora.acto <= c.body.sello.hasta);
+  assert.equal(c.body.pasos.length, 6);
+  assert.ok(c.body.pasos.every(p => p.estado !== 'alerta'), 'sin alertas');
+  assert.match(c.body.pasos[5].detalle, /30 minutos|\d+ minutos/);
+  const st = S.createStore();
+  const texto = JSON.stringify([ej.body, c.body]);
+  for (const r of st.records) { assert.ok(!texto.includes(r.id), 'cédula'); assert.ok(!texto.includes(r.name), 'nombre'); }
+  // Pedir el ejemplo muchas veces no bloquea la consulta de constancias.
+  for (let i = 0; i < 20; i++) await call('GET', '/api/apoyo-ejemplo', null, sinSesion);
+  assert.equal((await call('GET', `/api/constancias/${ej.body.constancia}`, null, sinSesion)).status, 200);
+});
+
+test('las fechas se muestran en hora de Colombia, no en UTC', async () => {
+  // 13-dic 03:30 UTC es 12-dic 22:30 en Colombia.
+  assert.equal(S.diaCO(Date.parse('2026-12-13T03:30:00Z')), '2026-12-12');
+  assert.equal(S.diaCO(Date.parse('2026-12-13T05:00:00Z')), '2026-12-13');
+  const antes = S.diaCO(Date.now());
+  const e = await call('POST', '/api/entregas/espejo', { tipo: 'Kit de mercancía', fuente: 'Alcaldía de Cali', ciudad: 'Cali', lugar: 'Galería de Siloé' });
+  assert.equal(e.status, 201);
+  const c = await call('GET', `/api/constancias/${e.body.constancia}`);
+  assert.ok([antes, S.diaCO(Date.now())].includes(c.body.fecha), 'la fecha de la entrega es el día de Colombia');
+  assert.match(c.body.fecha, /^\d{4}-\d{2}-\d{2}$/);
+});

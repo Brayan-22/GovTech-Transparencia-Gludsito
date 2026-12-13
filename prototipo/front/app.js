@@ -58,7 +58,10 @@
   }
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const pad = n => String(n).padStart(2, '0');
-  const today = () => { const d = new Date(); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
+  // Las fechas que se muestran van en hora de Colombia, igual que en la API, sin importar la zona del navegador.
+  const TZ = 'America/Bogota';
+  const today = () => new Date().toLocaleDateString('en-CA', { timeZone: TZ });
+  const fdt = ts => (ts ? new Date(ts).toLocaleString('es-CO', { dateStyle: 'medium', timeStyle: 'short', timeZone: TZ }) : '');
   const fdate = d => new Date(d + 'T12:00:00').toLocaleDateString('es-CO', { day: 'numeric', month: 'short' }).replace('.', '');
   const when = d => (d === today() ? 'hoy' : fdate(d));
   const hhmm = ts => new Date(ts).toLocaleTimeString('es-CO', { hour: 'numeric', minute: '2-digit' });
@@ -153,7 +156,7 @@
   const smooth = () => (matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth');
 
   // ---------- estado ----------
-  let S, cache = null, more = false, vres = null, rres = null, tourOpen = false, toastT;
+  let S, cache = null, more = false, rres = null, tourOpen = false, toastT;
   function fresh() {
     const gen = C.generate(SEED);
     const r = C.rng(SEED + 1);
@@ -209,7 +212,7 @@
     records.push(...gold.records);
     gold.deliveries.forEach(x => { const id = 'E' + (++n); deliveries.push({ id, code: codeFor(id), amount: AMOUNTS[x.support], historic: true, status: 'entregada', ...x }); });
     return {
-      golden: gold.esperado, dismissed: [], programs: [], vres: null,
+      golden: gold.esperado, dismissed: [], programs: [],
       records, deliveries, reports: [], events: [], links: [], distinct: [], access, needs, offers, reopen, declared, imported: 0, sentToday: 0,
       rule: 'same', avoided: 0, blocked: [], steps: {}, city: 'Todas', unread: false,
       chat: { channel: 'wa', msgs: [], stage: 'new', draft: {}, rid: null, pending: null },
@@ -286,18 +289,24 @@
         <ul class="figs">
           <li><i class="sw c"></i><b>${num(st.c)}</b> confirmaron que les llegó</li>
           <li><i class="sw r"></i><b>${num(st.r)}</b> recibieron y falta que lo confirmen</li>
+          <li><i class="sw w"></i><b>${num(st.w)}</b> siguen esperando su primer apoyo</li>
         </ul>
-        <div class="row"><a class="btn sun" href="#comerciante">${ico('chat')} Inscribir mi negocio por WhatsApp</a><button class="btn line" data-act="jump" data-to="s-donar">${ico('heart')} Quiero donar<span class="arr" aria-hidden="true">${ico('arrow', 18)}</span></button></div>
+        <div class="row"><a class="btn sun" href="#comerciante">${ico('chat')} Inscribir mi negocio por WhatsApp</a>${API.ok ? `<button class="btn line nw" data-act="jump" data-to="s-sigue">${ico('shield', 18)} Sigue un apoyo</button>` : ''}<button class="btn line" data-act="jump" data-to="s-donar">${ico('heart')} Quiero donar<span class="arr" aria-hidden="true">${ico('arrow', 18)}</span></button></div>
         <button class="linkbtn" data-act="report" style="margin-top:6px">${ico('mega', 18)} Reportar algo raro, sin dar mi nombre</button>
       </div>
       <figure class="waffle">
         <div class="wgrid" style="--cols:${cols}" role="img" aria-label="${st.c} comercios confirmaron, ${st.r} recibieron sin confirmar y ${st.w} siguen esperando, de ${st.total} inscritos">${st.list.map(x => `<i class="${x.s === 'w' ? '' : x.s}${x.n ? ' n' : ''}"></i>`).join('')}</div>
-        <figcaption>Cada cuadro es uno de los ${num(st.total)} comercios inscritos${S.city === 'Todas' ? '' : ' en ' + S.city}; los claros siguen esperando. Datos ficticios del prototipo.</figcaption>
+        <figcaption>Cada cuadro es uno de los ${num(st.total)} comercios inscritos${S.city === 'Todas' ? '' : ' en ' + S.city}; los anaranjados siguen esperando. Datos ficticios del prototipo.</figcaption>
       </figure>
     </div></section>
     <div class="awning" aria-hidden="true"></div>
-    ${citiesSec()}${reactivSec()}${entitiesSec()}${realSec()}${chainSec()}${trackSec()}${muroSec()}${feedSec()}${toolsSec()}${privacySec()}`;
+    ${trackSec()}${citiesSec()}${entitiesSec()}${toolsSec()}${realSec()}${chainSec()}
+    ${fold('reactiva', 'Reactivación: quién volvió a vender', reactivSec())}${fold('donar', 'Muro de necesidades', muroSec())}${fold('ultimo', 'Últimas entregas', feedSec())}${fold('datos', 'Tus datos y descargas', privacySec())}`;
   }
+  // Secciones del final de la portada: plegadas por defecto. Qué está abierto sobrevive a los renders.
+  const OPEN = new Set();
+  const fold = (id, title, html) => (html ? `<details class="fold" id="f-${id}" data-fold="${id}"${OPEN.has(id) ? ' open' : ''}><summary>${title}</summary>${html}</details>` : '');
+  document.addEventListener('toggle', e => { const d = e.target; if (d && d.matches && d.matches('details.fold')) d.open ? OPEN.add(d.dataset.fold) : OPEN.delete(d.dataset.fold); }, true);
   function citiesSec() {
     const rows = C.CITIES.map(city => ({ ...states(city), city, dup: S.events.filter(e => e.type === 'duplicado' && e.city === city).length }));
     const worst = rows.slice().sort((a, b) => b.w - a.w)[0];
@@ -308,7 +317,7 @@
       ${rows.map(x => { const pc = x.total ? x.c / x.total * 100 : 0, pr = x.total ? x.r / x.total * 100 : 0; return `<div class="crow">
         <div class="cname">${esc(x.city)}</div>
         <div class="stack3" role="img" aria-label="${esc(x.city)}: ${x.c + x.r} de ${x.total} recibieron"><i class="c" style="width:${pc}%"></i><i class="r" style="width:${pr}%"></i></div>
-        <div class="cmeta"><span>${sw('c')}<b>${x.c}</b> confirmaron</span><span>${sw('r2')}<b>${x.r}</b> sin confirmar</span><span class="w"><b>${x.w}</b> esperan</span><span>de <b>${x.total}</b> inscritos</span>${x.dup ? `<span><b>${x.dup}</b> ${x.dup === 1 ? 'entrega duplicada evitada' : 'entregas duplicadas evitadas'}</span>` : ''}</div>
+        <div class="cmeta"><span>${sw('c')}<b>${x.c}</b> confirmaron</span><span>${sw('r2')}<b>${x.r}</b> sin confirmar</span><span class="w">${sw('w')}<b>${x.w}</b> esperan</span><span>de <b>${x.total}</b> inscritos</span>${x.dup ? `<span><b>${x.dup}</b> ${x.dup === 1 ? 'entrega duplicada evitada' : 'entregas duplicadas evitadas'}</span>` : ''}</div>
         ${zonesOf(x.city)}
       </div>`; }).join('')}
     </div></div></div></section>`;
@@ -329,7 +338,7 @@
         return `<g><circle cx="${cx}" cy="${cy}" r="${r.toFixed(1)}" fill="var(--wait)"/><circle cx="${cx}" cy="${cy}" r="${rg.toFixed(1)}" fill="var(--sun2)"/><circle cx="${cx}" cy="${cy}" r="${rc.toFixed(1)}" fill="var(--sun)"/>
           <text class="t1" x="${tx}" y="${ty}" text-anchor="${anchor === 'mid' ? 'middle' : anchor}">${esc(x.city)}</text><text class="t2" x="${tx}" y="${ty + 17}" text-anchor="${anchor === 'mid' ? 'middle' : anchor}">${x.w} esperan</text></g>`; }).join('')}
       <text class="t2" x="232" y="300" text-anchor="middle" font-style="italic">río Cauca</text>
-    </svg><figcaption>El círculo es el total inscrito; el centro verde, quienes confirmaron que les llegó.</figcaption></figure>`;
+    </svg><figcaption>El círculo es el total inscrito: el anaranjado es lo que sigue esperando; el centro verde, quienes confirmaron que les llegó.</figcaption></figure>`;
   }
   const short = n => (n > 0 && n < C.MIN_CELL ? '<' + C.MIN_CELL : num(n));
   function reopenStats(city) {
@@ -400,7 +409,7 @@
     if (!API.ok) return '';
     if (!BIT) { loadBit(); return bitError ? `<section class="band soft" id="s-bitacora"><div class="wrap"><p class="muted small" role="alert">No se pudo cargar la bitácora: ${esc(bitError)}.</p></div></section>` : ''; }
     const v = BIT.verificacion, s = BIT.ultimo_sello;
-    const fecha = x => new Date(x).toLocaleString('es-CO', { dateStyle: 'medium', timeStyle: 'short' });
+    const fecha = fdt;
     const estado = s ? (s.estado === 'pendiente_bitcoin' ? `Enviado a OpenTimestamps el ${fecha(s.fecha)}; Bitcoin lo confirma en unas horas; desde ahí nadie puede cambiar lo que pasó antes.` : `Sellado localmente el ${fecha(s.fecha)}; OpenTimestamps no respondió y se reintenta en el próximo sello.`) : 'Aún no hay sello.';
     const L = bitLocal;
     const local = !L ? '' : L.cargando ? '<p class="muted">Verificando en tu navegador…</p>' : L.error ? '<p class="muted">No se pudo descargar la bitácora.</p>'
@@ -415,7 +424,7 @@
           <p class="small muted">Para comprobarlo por fuera: sube el sello y la prueba en <a href="https://opentimestamps.org" target="_blank" rel="noopener">opentimestamps.org</a>.</p>` : `<p class="muted">${estado}</p>`}
           <div class="btnrow"><button class="btn" data-act="bitverify">${ico('shield', 18)} Verificar en mi navegador</button></div>${local}
           ${API.demo ? `<p class="small muted">Prueba para la demo: ${BIT.alteracion_demo ? `<button class="linkbtn" data-act="bitrestore">deshacer la alteración del acto ${num(BIT.alteracion_demo)}</button>` : '<button class="linkbtn" data-act="bittamper">simular que alguien cambia una entrega vieja</button>'}.</p>` : ''}</div>
-        <div><h3>Últimos actos</h3><ul class="acts" tabindex="0" aria-label="Últimos actos de la bitácora">${BIT.ultimos.map(e => `<li><b>${num(e.n)}</b><span>${esc(ACTO[e.tipo] || e.tipo)}${e.datos.entrega ? ` · ${esc(e.datos.entrega)}` : ''}${e.datos.fuente ? ` · ${esc(e.datos.fuente)}` : ''}${e.datos.ciudad ? ` · ${esc(e.datos.ciudad)}` : ''}<br><code>${esc(e.hash.slice(0, 24))}…</code></span><small class="muted">${esc(new Date(e.ts).toLocaleDateString('es-CO', { day: 'numeric', month: 'short' }))}</small></li>`).join('')}</ul></div>
+        <div><h3>Últimos actos</h3><ul class="acts" tabindex="0" aria-label="Últimos actos de la bitácora">${BIT.ultimos.map(e => `<li><b>${num(e.n)}</b><span>${esc(ACTO[e.tipo] || e.tipo)}${e.datos.entrega ? ` · ${esc(e.datos.entrega)}` : ''}${e.datos.fuente ? ` · ${esc(e.datos.fuente)}` : ''}${e.datos.ciudad ? ` · ${esc(e.datos.ciudad)}` : ''}<br><code>${esc(e.hash.slice(0, 24))}…</code></span><small class="muted">${esc(new Date(e.ts).toLocaleDateString('es-CO', { day: 'numeric', month: 'short', timeZone: TZ }))}</small></li>`).join('')}</ul></div>
       </div>
     </div></section>`;
   }
@@ -438,7 +447,6 @@
   let TRK = null;
   const cleanCode = t => String(t || '').toUpperCase().replace(/[^A-Z0-9-]/g, '').slice(0, 20);
   const trkCode = () => { try { return cleanCode(decodeURIComponent(location.hash.slice(1).split('/').slice(1).join('/'))); } catch { return ''; } };
-  const fdt = ts => (ts ? new Date(ts).toLocaleString('es-CO', { dateStyle: 'medium', timeStyle: 'short' }) : '');
   function loadTrk(code) {
     const me = TRK = { code, estado: 'cargando', data: null, ver: null, alt: false };
     const fin = patch => { if (TRK !== me) return; Object.assign(me, patch); if (view() === 'apoyo') keepY(() => {}); };
@@ -491,8 +499,9 @@
       : ({ confirmada: 'Este apoyo llegó y el comerciante lo confirmó', sin_confirmar: 'Este apoyo se entregó, pero el comerciante todavía no lo confirma', en_disputa: 'El comerciante dice que este apoyo no le llegó', anulada: 'Un funcionario anuló esta entrega' }[d.estado] || 'Apoyo registrado');
     const form = `<form class="inline" data-form="track"><label class="sr" for="tcode">Código del apoyo</label><input id="tcode" name="code" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="LG-XXXX-XXXX" maxlength="20" value="${esc(code)}"><button class="btn">Seguir</button></form>`;
     let cuerpo = '';
-    if (T && T.estado === 'error') cuerpo = `<div class="ticket miss" role="alert"><b>${esc(T.error)}</b>${T.noExiste ? '<span>Revisa que el código esté completo, con sus guiones. Si alguien te lo dio como constancia y no existe, puede ser falso: repórtalo sin dar tu nombre.</span>' : ''}</div>`;
+    if (T && T.estado === 'error') cuerpo = `<div class="ticket miss" role="alert"><b>${esc(T.error)}</b>${T.noExiste ? `<span>Revisa que el código esté completo, con sus guiones (por ejemplo LG-ABCD-2345). Para ver cómo funciona, prueba con un apoyo de ejemplo; o entrega uno desde la vista «Fuente de apoyo» y sigue su código.</span>${ejemploBtn('btn sm follow')}` : ''}</div>`;
     else if (T && T.estado === 'cargando') cuerpo = '<p class="muted" role="status">Consultando la bitácora…</p>';
+    else if (!code) cuerpo = `<p class="try">${ejemploBtn('')}</p>`;
     else if (d) cuerpo = trkBody(T, d);
     return `<section class="band apoyo"><div class="wrap">
       <a class="linkbtn" href="#inicio">← Volver a la portada</a>
@@ -503,11 +512,15 @@
   function trkBody(T, d) {
     const ico6 = { hecho: 'check', pendiente: 'clock', alerta: 'alert' };
     const s = d.sello;
-    const pasos = d.pasos.map(x => `<li class="${esc(x.estado)}"><i class="mk" aria-hidden="true">${ico(ico6[x.estado] || 'clock', 18)}</i><div>
+    // Los pasos 1 a 4 quedan en un mismo acto: la huella se muestra una vez, en el último; los demás lo avisan.
+    const propios4 = d.pasos.filter(x => x.id !== 'sellado');
+    const grupoFin = x => { let k = propios4.indexOf(x); if (k < 0 || !x.acto) return null; while (propios4[k + 1] && propios4[k + 1].acto === x.acto) k++; return propios4[k]; };
+    const pasos = d.pasos.map(x => { const fin = grupoFin(x); return `<li class="${esc(x.estado)}"><i class="mk" aria-hidden="true">${ico(ico6[x.estado] || 'clock', 18)}</i><div>
         <h3>${esc(x.titulo)} <span class="stt">${esc(PASO_TXT[x.estado] || x.estado)}</span></h3>
         <p>${esc(x.detalle)}</p>
-        ${x.huella ? `<small class="muted">Acto ${num(x.acto)} de la bitácora · ${esc(fdt(x.fecha))}<br>huella <code class="hash">${esc(x.huella.slice(0, 24))}…</code></small>` : '<small class="muted">Sin acto en la bitácora todavía.</small>'}
-      </div></li>`).join('');
+        ${fin && fin !== x ? `<small class="muted">Se anotó en el mismo acto que «${esc(fin.titulo)}» (más abajo).</small>`
+          : x.huella ? `<small class="muted">Acto ${num(x.acto)} de la bitácora · ${esc(fdt(x.fecha))}<br>huella <code class="hash">${esc(x.huella.slice(0, 24))}…</code></small>` : '<small class="muted">Sin acto en la bitácora todavía.</small>'}
+      </div></li>`; }).join('');
     const V = T.ver;
     const res = !V ? '' : V.cargando ? '<p class="muted" role="status">Verificando en tu navegador…</p>' : V.error ? '<p class="muted" role="alert">No se pudo descargar la bitácora para verificar.</p>'
       : `<div class="chain ${V.veredicto === 'ok' ? 'ok' : 'bad'}" role="${V.veredicto === 'ok' ? 'status' : 'alert'}">${ico(V.veredicto === 'ok' ? 'check' : 'alert', 20)}<span><b>${V.veredicto === 'ok' ? 'Nadie lo cambió.' : 'Algo cambió.'}</b> ${esc(V.texto)} <small class="muted">(${V.ms} ms)</small></span></div>
@@ -523,13 +536,23 @@
       </div>
       <p class="note">${ico('lock', 18)}<span>Esta página no muestra nombres, cédulas, teléfonos ni el punto exacto de entrega: solo la ciudad.</span></p>`;
   }
+  // Ejemplo siempre disponible: la API siembra una entrega confirmada y sellada. Si no responde, se dice claro.
+  async function abrirEjemplo() {
+    try {
+      const r = await apiFetch('api/apoyo-ejemplo');
+      const j = r.ok ? await r.json() : null;
+      if (j && j.constancia) { tourOpen = false; location.hash = 'apoyo/' + encodeURIComponent(j.constancia); return; }
+    } catch { /* sin conexión */ }
+    toast('No pudimos traer el apoyo de ejemplo: la API no respondió. Intenta de nuevo en un momento.');
+  }
+  const ejemploBtn = cls => `<button class="${cls}" data-act="tejemplo">${ico('shield', 18)} Probar con un apoyo de ejemplo</button>`;
   function trackSec() {
     if (!API.ok) return '';
     const mine = S.deliveries.filter(x => x.apiId).slice(-1)[0];
-    return `<section class="band" id="s-sigue"><div class="wrap">
+    return `<section class="band soft" id="s-sigue"><div class="wrap">
       <div class="sechead"><h2>Un apoyo solo cuenta como entregado cuando quien lo recibe dice que le llegó</h2><p class="muted">Escribe el código de una constancia y mira cada paso: inscripción, cédula, cruce, entrega, confirmación y sello en Bitcoin. Con prueba que tu navegador recalcula.</p></div>
       <form class="inline" data-form="track"><label class="sr" for="tcode">Código del apoyo</label><input id="tcode" name="code" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="LG-XXXX-XXXX" maxlength="20"><button class="btn">Sigue un apoyo</button></form>
-      <p class="try">${mine ? `Prueba con: <button data-act="ttry" data-code="${esc(mine.code)}">el último apoyo entregado en esta demo</button>` : 'Para tener un código de prueba, entrega un apoyo desde la vista «Fuente de apoyo».'}</p>
+      <p class="try">${ejemploBtn('')}${mine ? `<button data-act="ttry" data-code="${esc(mine.code)}">El último apoyo entregado en esta demo</button>` : '<span>Con tu propia entrega: hazla desde la vista «Fuente de apoyo».</span>'}</p>
     </div></section>`;
   }
   function entitiesSec() {
@@ -539,7 +562,7 @@
     const max = Math.max(1, ...ents.map(x => x.n));
     const types = C.SUPPORTS.map(s => ({ s, n: live.filter(x => x.support === s).length }));
     const city = S.city === 'Todas' ? '' : ` en ${S.city}`;
-    return `<section class="band" id="s-entidades"><div class="wrap">
+    return `<section class="band soft" id="s-entidades"><div class="wrap">
       <div class="sechead"><h2>Cada fuente de apoyo muestra cuánto entregó${city} y cuánto le confirmaron</h2><p class="muted">Alcaldías, Gobierno, fundaciones y donantes privados. Verde: confirmado con el código LLEGÓ. Claro: sin confirmar.</p></div>
       <div class="two">
         <div>${ents.filter(x => x.n >= C.MIN_CELL).map(x => `<div class="erow"><div class="ehead"><b>${esc(x.g)}</b><span class="epct">${Math.round(x.c / x.n * 100)} %<small> confirmado</small></span></div><div class="bar" style="width:${Math.max(4, x.n / max * 100)}%"><i class="c" style="width:${x.c / x.n * 100}%"></i><i class="r" style="width:${(x.n - x.c) / x.n * 100}%"></i></div><small class="emeta">${num(x.n)} entregas${x.dec ? ` · ${Math.min(100, Math.round(x.n / x.dec * 100))} % de lo que declaró` : ''}${x.dp ? ` · ${short(x.dp)} en disputa` : ''}</small></div>`).join('') || '<p class="muted">Aún no hay entregas suficientes para publicar en esta ciudad.</p>'}
@@ -615,22 +638,14 @@
   function trail(o) {
     return `<ol class="trail" aria-label="Recorrido del aporte">${STAGES.map((st, i) => { const h = o.hist.find(x => x.s === i); return `<li class="${i <= o.stage ? 'done' : ''}"><i>${i <= o.stage ? ico('check', 14) : ''}</i><span>${STAGE_SHORT[i]}</span><small>${h ? fdate(h.date) : ''}</small></li>`; }).join('')}</ol>`;
   }
-  function aporteTicket(o) {
-    const n = S.needs.find(x => x.id === o.need);
-    return `<div class="ticket"><span class="muted small">Aporte de una fuente de apoyo</span><span class="code">${esc(o.code)}</span>
-      <dl><dt>Donó</dt><dd>${esc(o.donor)}</dd><dt>Qué</dt><dd>${esc(o.label)}</dd><dt>Para</dt><dd>${esc(n ? tradeOf(n.activity) : 'Un comercio')} en ${esc(o.city)}</dd><dt>Estado</dt><dd>${esc(STAGES[o.stage])}</dd></dl>${trail(o)}</div>`;
-  }
   const seguir = code => `<a class="btn sm follow" href="#apoyo/${encodeURIComponent(code)}">${ico('shield', 18)} Sigue tu apoyo paso a paso</a>`;
-  function ticket(del, own, wanted) {
-    if (!del) return `<div class="ticket miss"><b>No encontramos ese código en esta demo.</b><span>Si te lo dieron como constancia de un apoyo, puede ser falso. Repórtalo sin dar tu nombre.${API.ok && wanted ? ' Si es el código de un apoyo del servidor, búscalo en «Sigue un apoyo».' : ''}</span>${API.ok && wanted ? `<a class="btn sm follow" href="#apoyo/${encodeURIComponent(wanted)}">Buscarlo en «Sigue un apoyo»</a>` : ''}</div>`;
+  function ticket(del, own) {
+    if (!del) return '';
     const st = del.status === 'anulada' ? 'Anulada por un funcionario' : stTag(del.confirm)[1];
     return `<div class="ticket"><span class="muted small">Constancia de entrega</span><span class="code">${esc(del.code)}</span>
       <dl><dt>Apoyo</dt><dd>${esc(del.support)}${own && del.amount ? ' · ' + esc(del.amount) : ''}</dd><dt>Entregó</dt><dd>${esc(del.giver)}</dd>${del.offer ? `<dt>Aporte</dt><dd>${esc(S.offers.find(o => o.id === del.offer)?.code || '')}</dd>` : ''}<dt>${own ? 'Lugar' : 'Ciudad'}</dt><dd>${esc(own ? `${del.place}, ${del.city}` : del.city)}</dd><dt>Fecha</dt><dd>${fdate(del.date)}</dd><dt>Estado</dt><dd>${esc(st)}</dd></dl>${del.offer && S.offers.find(o => o.id === del.offer) ? trail(S.offers.find(o => o.id === del.offer)) : ''}${del.apiId ? seguir(del.code) : ''}</div>`;
   }
   function toolsSec() {
-    const live = S.deliveries.filter(x => !x.historic);
-    const sampleReal = live[live.length - 1] || S.deliveries.find(x => x.confirm === 'si') || S.deliveries[0];
-    const sampleAp = S.offers.slice().reverse().find(o => o.stage < 4) || S.offers[0];
     const reps = S.reports.filter(x => inCity(x.city));
     const byCat = CATS.map(c => [c, reps.filter(x => x.category === c).length]).filter(x => x[1]);
     return `<section class="band deep" id="s-verificar"><div class="wrap">
@@ -638,10 +653,8 @@
       <div class="tools">
         <div class="panel">
           <h3>Verifica una constancia</h3>
-          <p class="muted">Escribe el código de una constancia (LG) o de un aporte (AP). Verás qué se entregó, quién lo dio y por dónde va, pero no a quién.</p>
-          <form class="inline" data-form="verify"><label class="sr" for="vcode">Código de la constancia o del aporte</label><input id="vcode" name="code" autocomplete="off" placeholder="LG-XXXX-00" value="${esc(vres ? vres.code : '')}"><button class="btn">Verificar</button></form>
-          <p class="try">Prueba con: <button data-act="vtry" data-code="${esc(sampleReal.code)}">una constancia</button>${sampleAp ? `<button data-act="vtry" data-code="${esc(sampleAp.code)}">un aporte</button>` : ''}<button data-act="vtry" data-code="LG-FALSO-00">un código falso</button></p>
-          ${vres ? (vres.offer ? aporteTicket(vres.offer) : ticket(vres.del, false, vres.code)) : ''}
+          <p class="muted">Con el código de una constancia ves qué se entregó, quién lo dio y por dónde pasó, pero no a quién. Se hace en «Sigue un apoyo», con prueba que tu navegador recalcula.</p>
+          ${API.ok ? `<div class="row"><button class="btn" data-act="jump" data-to="s-sigue">${ico('shield', 18)} Ir a «Sigue un apoyo»</button></div>` : '<p class="muted small">Necesita la API de Llegó, que no está conectada.</p>'}
         </div>
         <div class="panel">
           <h3>Reporta sin dar tu nombre</h3>
@@ -1050,6 +1063,10 @@
     if (got) out.push(['Alguien que ya recibió', got.id]);
     const multi = d.persons.find(p => p.sources.length > 1 && p.ids.length > 1);
     if (multi) out.push(['Cédula mal digitada', C.typoId(C.rng(3), multi.id)]);
+    // Alguien que de verdad puede recibir el apoyo elegido (sin ese tipo, ni otros, y con cédula vigente): lleva al caso feliz.
+    const libre = d.persons.find(p => C.checkDelivery(d.dels, p.uid, S.point.support, S.rule).level === 'ok' && !(myPerson() && myPerson().uid === p.uid)
+      && (r => r.found && r.status !== 'DECEASED')(A.simularRegistraduria(p.id)));
+    if (libre) out.push(['Alguien que aún no ha recibido', libre.id]);
     out.push(['No está en ninguna lista', '9008881234']);
     return out;
   }
@@ -1434,6 +1451,11 @@
     ['consulta', 'El comerciante confirma: LLEGÓ', 'Dicta su código de un solo uso', 'punto'],
     ['verifica', 'Cualquiera lo verifica', 'En la página pública, sin datos personales', 'inicio']
   ];
+  // El último paso abre «Sigue tu apoyo» con la entrega recién hecha (código de la API) o, si no hay, con la de ejemplo.
+  function tourVerifica() {
+    const mine = S.deliveries.filter(x => x.apiId).slice(-1)[0];
+    return mine ? `<button class="btn ghost sm" data-act="ttry" data-code="${esc(mine.code)}">Ir</button>` : `<button class="btn ghost sm" data-act="tejemplo">Ir</button>`;
+  }
   function renderTour() {
     const done = STEPS.filter(s => S.steps[s[0]]).length;
     $('#tourn').textContent = `${done}/${STEPS.length}`;
@@ -1443,7 +1465,7 @@
     if (!tourOpen) return;
     t.innerHTML = `<header><h2>Recorrido de la demo</h2><button class="x" data-act="tour" aria-label="Cerrar el recorrido">${ico('x')}</button></header>
       <p class="muted small" style="margin:0">Sigue un apoyo de punta a punta: desde que el comerciante pide hasta que confirma. Cada paso se marca solo.</p>
-      <ol>${STEPS.map((s, i) => `<li class="${S.steps[s[0]] ? 'done' : ''}"><i>${S.steps[s[0]] ? ico('check', 18) : i + 1}</i><div><b>${s[1]}</b><small>${s[2]}</small></div><button class="btn ghost sm" data-act="goto" data-v="${s[3]}">Ir</button></li>`).join('')}</ol>
+      <ol>${STEPS.map((s, i) => `<li class="${S.steps[s[0]] ? 'done' : ''}"><i>${S.steps[s[0]] ? ico('check', 18) : i + 1}</i><div><b>${s[1]}</b><small>${s[2]}</small></div>${s[0] === 'verifica' && API.ok ? tourVerifica() : `<button class="btn ghost sm" data-act="goto" data-v="${s[3]}">Ir</button>`}</li>`).join('')}</ol>
       <button class="linkbtn" data-act="reset">Reiniciar la demo</button>`;
   }
 
@@ -1532,11 +1554,21 @@
     if (v === 'comerciante') S.unread = false;
     bitError = null; anaError = null;
     if (v !== 'apoyo') TRK = null;
+    if (v === 'apoyo' && S.steps.entrega) { const c = trkCode(); if (c && S.deliveries.some(x => !x.historic && x.code === c)) step('verifica'); }
     save(); closeModal(); render(); scrollTo(0, 0);
+    if (jumpPend) { const id = jumpPend; jumpPend = null; showSection(id); }
   }
   window.addEventListener('hashchange', onRoute);
 
   // ---------- acciones ----------
+  // Baja a una sección de la portada. Desde «Sigue tu apoyo» primero vuelve a la portada; si la sección está plegada, la abre.
+  let jumpPend = null;
+  const showSection = id => {
+    const el = document.getElementById(id); if (!el) return;
+    const d = el.closest('details.fold'); if (d && !d.open) { d.open = true; OPEN.add(d.dataset.fold); }
+    el.scrollIntoView({ behavior: smooth() });
+  };
+  function jumpTo(id) { if (view() === 'apoyo') { jumpPend = id; location.hash = 'inicio'; } else showSection(id); }
   const keepY = fn => { const y = scrollY; fn(); render(); scrollTo(0, y); };
   const ACT = {
     enter: enterDialog,
@@ -1546,18 +1578,15 @@
     bitrestore: () => apiFetch('api/bitacora/demo/restaurar', { method: 'POST' }).then(() => { BIT = null; bitLocal = null; keepY(() => {}); }),
     anareload: () => { ANA = null; keepY(() => {}); },
     ctab: el => { S.ctab = el.dataset.k; if (S.ctab !== 'analitica') anaError = null; save(); const y = scrollY; render(); const h = document.querySelector('#view > section'); scrollTo(0, Math.min(y, h ? h.offsetTop + h.offsetHeight - 70 : 0)); },
-    jump: el => {
-      const ir = () => document.getElementById(el.dataset.to)?.scrollIntoView({ behavior: smooth() });
-      if (view() === 'apoyo') { location.hash = 'inicio'; setTimeout(ir, 60); } else ir();
-    },
-    ttry: el => { location.hash = 'apoyo/' + encodeURIComponent(el.dataset.code); },
+    jump: el => jumpTo(el.dataset.to),
+    tejemplo: () => abrirEjemplo(),
+    ttry: el => { tourOpen = false; location.hash = 'apoyo/' + encodeURIComponent(el.dataset.code); },
     trkverify: () => trkVerify(),
     trkalter: () => trkDemo('alterar'),
     trkrestore: () => trkDemo('restaurar'),
     city: el => keepY(() => { S.city = el.dataset.c; save(); }),
     more: () => keepY(() => { more = !more; }),
     report: el => reportDialog(el.dataset.c),
-    vtry: el => verify(el.dataset.code),
     copyjson: () => {
       const pre = $('#json'), txt = pre?.textContent || '';
       const fallback = () => { const r = document.createRange(); r.selectNodeContents(pre); getSelection().removeAllRanges(); getSelection().addRange(r); toast('Texto seleccionado: cópialo con el menú o el teclado'); };
@@ -1598,23 +1627,12 @@
     tour: () => { tourOpen = !tourOpen; renderTour(); },
     goto: el => { tourOpen = false; go(el.dataset.v); },
     reset: () => modal('Reiniciar la demo', `<p style="margin:0">Se borran las inscripciones, entregas, reportes y la conversación de prueba de este navegador.</p><div class="row"><button class="btn" data-act="doreset">Reiniciar</button><button class="btn ghost" data-act="close">Cancelar</button></div>`),
-    doreset: () => { try { localStorage.removeItem(KEY); } catch { /* sin almacenamiento */ } S = fresh(); cache = null; vres = null; rres = null; more = false; tourOpen = false; save(); go('inicio'); toast('Demo reiniciada'); }
+    doreset: () => { try { localStorage.removeItem(KEY); } catch { /* sin almacenamiento */ } S = fresh(); cache = null; rres = null; more = false; tourOpen = false; save(); go('inicio'); toast('Demo reiniciada'); }
   };
-  function verify(code) {
-    const c = String(code || '').trim().toUpperCase();
-    if (!c) return;
-    keepY(() => {
-      const offer = c.startsWith('AP-') ? S.offers.find(x => x.code === c) : null;
-      vres = { code: c, offer, del: offer ? null : S.deliveries.find(x => x.code === c) };
-      if ((vres.del && !vres.del.historic) || (offer && offer.live)) step('verifica');
-      save();
-    });
-  }
   const FORM = {
     chat: f => { const t = f.t.value; f.t.value = ''; say(t); },
     lookup: f => lookup(f.ced.value),
     otp: f => { const R = S.point.result, del = R && S.deliveries.find(x => x.id === R.id); if (!del) return; if (String(f.otp.value).trim() === del.otp) closeDelivery(true); else { R.err = true; render(); } },
-    verify: f => verify(f.code.value),
     track: f => { const c = cleanCode(f.code.value); if (c) location.hash = 'apoyo/' + encodeURIComponent(c); },
     rcheck: f => keepY(() => { const c = f.code.value.trim().toUpperCase(); rres = { code: c, rep: S.reports.find(x => x.code === c) }; }),
     report: f => {

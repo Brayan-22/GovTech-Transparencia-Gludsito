@@ -64,7 +64,7 @@ const constanciaBloqueada = cli => {
 function consultarConstancia(req, res, codigo) {
   const cli = clientId(req);
   if (constanciaBloqueada(cli)) { res.setHeader('Retry-After', String(Math.ceil(CONSTANCIA_VENTANA_MS / 1000))); return send(res, 429, { error: 'Demasiadas consultas de códigos que no existen. Espera unos minutos.' }); }
-  const r = S.constancia(st, codigo);
+  const r = S.constancia(st, codigo, { selloMin: SELLO_MIN });
   if (r.status === 404) {
     const f = fallosConstancia.get(cli);
     if (f && Date.now() - f.desde <= CONSTANCIA_VENTANA_MS) f.n++;
@@ -97,6 +97,8 @@ const routes = [
   ['GET', /^\/api\/programas$/, (req, res) => send(res, 200, st.programas)],
   ['GET', /^\/api\/catalogo$/, (req, res) => send(res, 200, { ciudades: C.CITIES, comunas: C.ZONES, tipos_apoyo: C.SUPPORTS, fuentes: S.GIVERS_ALL, categorias_reporte: S.REPORT_CATS, umbral_privacidad: C.MIN_CELL })],
   ['GET', /^\/api\/publico$/, (req, res) => send(res, 200, S.publico(st))],
+  // Código de una entrega sembrada y confirmada para probar «Sigue tu apoyo»; no cuenta como consulta de constancia.
+  ['GET', /^\/api\/apoyo-ejemplo$/, (req, res) => out(res, S.apoyoEjemplo(st))],
   ['GET', /^\/api\/constancias\/([A-Za-z0-9-]{4,20})$/, (req, res, m) => consultarConstancia(req, res, m[1])],
   // Datos abiertos: el tablero agregado (el mismo de /api/publico) y la bitácora completa, sin datos personales.
   ['GET', /^\/api\/abiertos\/(tablero|bitacora)\.(csv|json)$/, (req, res, m) => { const a = S.abiertos(st, m[1], m[2]); return sendFile(res, m[2] === 'csv' ? 'text/csv; charset=utf-8' : 'application/json; charset=utf-8', a.nombre, a.cuerpo); }],
