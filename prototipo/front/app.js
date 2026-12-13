@@ -272,8 +272,8 @@
     return `
     <section class="band deep hero"><div class="wrap hgrid">
       <div>
-        <p class="kicker">Programa activo: ${esc(activeProgram().nombre)} · <button class="linkbtn kbtn" data-act="programs">sirve para cualquier emergencia</button></p>
         <h1>${title}</h1>
+        <p class="prog"><span>Programa activo: ${esc(activeProgram().nombre)}</span><button class="linkbtn kbtn" data-act="programs">sirve para cualquier emergencia</button></p>
         <div class="cities" role="group" aria-label="Elegir ciudad">${['Todas', ...C.CITIES].map(c => `<button data-act="city" data-c="${c}" aria-pressed="${S.city === c}">${c === 'Todas' ? 'Las tres ciudades' : c}</button>`).join('')}</div>
         ${bits.length ? `<p class="today">${ico('clock', 18)} Hoy: ${bits.join(' · ')}</p>` : ''}
         <ul class="figs">
@@ -408,7 +408,7 @@
           <p class="small muted">Para comprobarlo por fuera: sube el sello y la prueba en <a href="https://opentimestamps.org" target="_blank" rel="noopener">opentimestamps.org</a>.</p>` : `<p class="muted">${estado}</p>`}
           <div class="btnrow"><button class="btn" data-act="bitverify">${ico('shield', 18)} Verificar en mi navegador</button></div>${local}
           ${API.demo ? `<p class="small muted">Prueba para la demo: ${BIT.alteracion_demo ? `<button class="linkbtn" data-act="bitrestore">deshacer la alteración del acto ${num(BIT.alteracion_demo)}</button>` : '<button class="linkbtn" data-act="bittamper">simular que alguien cambia una entrega vieja</button>'}.</p>` : ''}</div>
-        <div><h3>Últimos actos</h3><ul class="acts">${BIT.ultimos.map(e => `<li><b>${num(e.n)}</b><span>${esc(ACTO[e.tipo] || e.tipo)}${e.datos.entrega ? ` · ${esc(e.datos.entrega)}` : ''}${e.datos.fuente ? ` · ${esc(e.datos.fuente)}` : ''}${e.datos.ciudad ? ` · ${esc(e.datos.ciudad)}` : ''}<br><code>${esc(e.hash.slice(0, 24))}…</code></span><small class="muted">${esc(new Date(e.ts).toLocaleDateString('es-CO', { day: 'numeric', month: 'short' }))}</small></li>`).join('')}</ul></div>
+        <div><h3>Últimos actos</h3><ul class="acts" tabindex="0" aria-label="Últimos actos de la bitácora">${BIT.ultimos.map(e => `<li><b>${num(e.n)}</b><span>${esc(ACTO[e.tipo] || e.tipo)}${e.datos.entrega ? ` · ${esc(e.datos.entrega)}` : ''}${e.datos.fuente ? ` · ${esc(e.datos.fuente)}` : ''}${e.datos.ciudad ? ` · ${esc(e.datos.ciudad)}` : ''}<br><code>${esc(e.hash.slice(0, 24))}…</code></span><small class="muted">${esc(new Date(e.ts).toLocaleDateString('es-CO', { day: 'numeric', month: 'short' }))}</small></li>`).join('')}</ul></div>
       </div>
     </div></section>`;
   }
@@ -592,7 +592,6 @@
     const mine = p ? data().dels.filter(x => x.uid === p.uid) : [];
     return `<section class="band soft"><div class="wrap comgrid">
       <div class="ctop">
-        <p class="kicker">Vista del comerciante</p>
         <h1>Se inscribe y sigue su apoyo desde el chat que ya usa</h1>
         <p class="lead">No instala nada ni crea contraseñas. Si no tiene datos en el celular, el mismo menú funciona por mensaje de texto.</p>
         <div class="seg" role="group" aria-label="Canal"><button data-act="channel" data-ch="wa" aria-pressed="${!sms}">WhatsApp</button><button data-act="channel" data-ch="sms" aria-pressed="${sms}">SMS, sin datos</button></div>
@@ -858,8 +857,8 @@
     const dupT = S.events.filter(e => e.type === 'duplicado' && e.date === today()).length;
     return `<section class="band"><div class="field">
       <div>
-        <p class="kicker">Fuente de apoyo · alcaldías, Gobierno, empresas y donantes</p>
         <h1>Antes de entregar, consulta la cédula</h1>
+        <p class="ctx">Fuente de apoyo · alcaldías, Gobierno, empresas y donantes</p>
         <div class="where"><span>${ico('building')} ${esc(P.giver)} <span class="tag ok" title="${C.GIVERS.includes(P.giver) ? 'Cuenta institucional aprobada por un funcionario' : 'NIT verificado en el RUES y cuenta aprobada por un funcionario'}">${ico('check', 14)} ${C.GIVERS.includes(P.giver) ? 'Cuenta institucional' : 'NIT verificado'}</span></span><span>${ico('pin')} ${esc(P.place)}</span><button class="btn ghost sm" data-act="place">Cambiar</button></div>
         <p class="stepl"><i>1</i>¿Qué vas a entregar?</p>
         <div class="opts" role="group" aria-label="Tipo de apoyo">${C.SUPPORTS.map(s => `<button data-act="support" data-s="${esc(s)}" aria-pressed="${P.support === s}">${ico(SUP_ICON[s], 28)}${esc(SUP_SHORT[s])}</button>`).join('')}</div>
@@ -1085,8 +1084,8 @@
     const pendN = S.needs.filter(n => n.status === 'verificar').length;
     const toValidate = channel.filter(r => { const p = personOfRid(r.rid); return p && p.sources.length === 1 && !r.valid; });
     return `<section class="band"><div class="wrap">
-      <p class="kicker">Vista de funcionarios públicos · solo por web, con usuario institucional y bitácora</p>
       <h1>Un solo registro para las tres ciudades</h1>
+      <p class="ctx">Vista de funcionarios públicos · solo por web, con usuario institucional y bitácora</p>
       <p class="lead">Cruza los censos de las alcaldías, las listas de fundaciones y las inscripciones por WhatsApp. La llave es la cédula, con tolerancia a errores de digitación.</p>
       <div class="kpis">
         <div><b>${num(S.records.length)}</b><span>registros en las listas</span></div>
@@ -1368,6 +1367,7 @@
   }
 
   // ---------- rutas ----------
+  const ROLE_NAME = { comerciante: 'Comerciante', punto: 'Fuente de apoyo', coordinacion: 'Funcionarios' };
   const ROLE = { comerciante: `${ico('chat', 18)} Comerciante`, punto: `${ico('heart', 18)} Fuente de apoyo`, coordinacion: `${ico('lock', 18)} Funcionarios` };
   const VIEWS = { inicio: pub, comerciante: com, punto, coordinacion: coord };
   const view = () => { const h = location.hash.slice(1); return VIEWS[h] ? h : 'inicio'; };
@@ -1375,7 +1375,13 @@
     const v = view();
     document.body.dataset.view = v;
     $('#role').innerHTML = ROLE[v] || '';
-    $('#enter').textContent = v === 'inicio' ? 'Entrar' : 'Cambiar de vista';
+    const en = $('#enter');
+    if (v === 'inicio') { en.textContent = 'Entrar'; en.removeAttribute('aria-label'); }
+    else {
+      // En celular el botón dice en qué vista se está (la etiqueta de rol no cabe); en escritorio, «Cambiar de vista».
+      en.innerHTML = `<span class="ewide">Cambiar de vista</span><span class="enarrow">${ROLE_NAME[v]}</span><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>`;
+      en.setAttribute('aria-label', `Vista actual: ${ROLE_NAME[v]}. Cambiar de vista`);
+    }
     $('#view').innerHTML = VIEWS[v]();
     renderTour();
     if (v === 'comerciante') { const m = $('#msgs'); if (m) m.scrollTop = m.scrollHeight; }
