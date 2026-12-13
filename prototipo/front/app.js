@@ -344,7 +344,7 @@
     return `<div class="geo" id="s-geovisor">
       <div class="geohead"><h3>Geovisor: en qué sectores falta que llegue</h3><div class="seg geocapas" role="group" aria-label="Qué mostrar en el mapa">${capas}</div></div>
       <div class="geoslot${geo.open && geo.estado === 'listo' ? ' on' : ''}" id="geoslot">${cuerpo}</div>
-      <p class="small muted">Cada círculo es una comuna o sector, en una ubicación aproximada; su tamaño es la cantidad de comercios. Los sectores con menos de ${C.MIN_CELL} inscritos no muestran cifras. Nunca se ubica un negocio ni una persona. Usa los botones de ciudad de arriba para acercarte.</p>
+      <p class="small muted">Cada círculo es una comuna o sector, en una ubicación aproximada; su tamaño es la cantidad de comercios. Los sectores con menos de ${C.MIN_CELL} inscritos no muestran cifras. Nunca se ubica un negocio ni una persona. Haz clic en el mapa y usa la rueda del ratón para acercarte (o Ctrl + rueda), o los botones de ciudad de arriba.</p>
     </div>`;
   }
   function geoCargar() {
@@ -363,10 +363,25 @@
     geoCargar().then(() => {
       if (!geo.el) {
         geo.el = document.createElement('div'); geo.el.className = 'geomap'; geo.el.setAttribute('role', 'application'); geo.el.setAttribute('aria-label', 'Mapa de comercios por sector. La misma información está en «Ver por comuna».');
-        geo.map = window.L.map(geo.el, { scrollWheelZoom: false, attributionControl: true }).setView([4.45, -75.95], 8);
+        geo.map = window.L.map(geo.el, { scrollWheelZoom: false, wheelPxPerZoomLevel: 90, attributionControl: true }).setView([4.45, -75.95], 8);
         // OpenStreetMap exige saber qué sitio pide las imágenes; la página en general no envía referente.
         window.L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 17, referrerPolicy: 'strict-origin-when-cross-origin', attribution: '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>' }).addTo(geo.map);
         geo.grupo = window.L.layerGroup().addTo(geo.map);
+        // La rueda acerca el mapa después de un clic sobre él (o siempre con Ctrl/Cmd); así no atrapa el desplazamiento de la página.
+        const rueda = geo.map.scrollWheelZoom;
+        geo.map.on('click focus', () => rueda.enable());
+        geo.map.on('mouseout blur', () => rueda.disable());
+        geo.el.addEventListener('wheel', e => { if ((e.ctrlKey || e.metaKey) && !rueda.enabled()) rueda.enable(); }, { capture: true, passive: true });
+        // Botón para volver a encuadrar la ciudad elegida (o las tres).
+        const ver = window.L.control({ position: 'topleft' });
+        ver.onAdd = () => {
+          const d = window.L.DomUtil.create('div', 'leaflet-bar');
+          d.innerHTML = '<a href="#" role="button" title="Volver a encuadrar" aria-label="Volver a encuadrar el mapa">⌂</a>';
+          window.L.DomEvent.disableClickPropagation(d);
+          window.L.DomEvent.on(d.firstChild, 'click', e => { window.L.DomEvent.preventDefault(e); geo.ciudad = null; geoMount(); });
+          return d;
+        };
+        ver.addTo(geo.map);
       }
       geo.estado = 'listo'; keepY(() => {});
     }).catch(() => { geo.estado = 'error'; keepY(() => {}); });
