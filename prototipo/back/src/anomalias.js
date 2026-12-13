@@ -23,6 +23,7 @@
   // ---------- estadística ----------
   const mean = a => (a.length ? a.reduce((x, y) => x + y, 0) / a.length : 0);
   const sd = a => { const m = mean(a); return Math.sqrt(mean(a.map(x => (x - m) ** 2))); };
+  const mediana = a => { if (!a.length) return 0; const o = [...a].sort((x, y) => x - y), h = o.length >> 1; return o.length % 2 ? o[h] : (o[h - 1] + o[h]) / 2; };
   const pct = x => Math.round(x * 100);
   const mask = id => (id ? String(id).slice(0, 1) + '•••••' + String(id).slice(-4) : '');
 
@@ -73,13 +74,14 @@
     // 4. Fuentes con baja confirmación frente al resto (puntaje z).
     const giv = {};
     for (const d of live) { const g = (giv[d.giver] = giv[d.giver] || { n: 0, c: 0, dis: 0 }); g.n++; if (d.confirm === 'si') g.c++; if (d.confirm === 'disputa') g.dis++; }
+    // Estadística robusta (mediana y MAD escalada): varias fuentes malas a la vez no esconden a ninguna.
     const rates = Object.values(giv).filter(g => g.n >= 8).map(g => g.c / g.n);
-    const m = mean(rates), s = sd(rates) || 0.1;
+    const med = mediana(rates), s = Math.max(1.4826 * mediana(rates.map(x => Math.abs(x - med))), 0.08);
     for (const [g, x] of Object.entries(giv)) {
       if (x.n < 8) continue;
-      const z = (x.c / x.n - m) / s;
+      const z = (x.c / x.n - med) / s;
       if (z <= -1.5) out.push(item('fuente_baja_confirmacion', z <= -2.2 ? 'alta' : 'media', `${g}: solo ${pct(x.c / x.n)} % de entregas confirmadas`,
-        `El promedio de las fuentes es ${pct(m)} %. Está ${Math.abs(z).toFixed(1)} desviaciones por debajo: muchas entregas sin el código de quien recibe.`,
+        `La mediana de las fuentes es ${pct(med)} %. Está ${Math.abs(z).toFixed(1)} desviaciones robustas por debajo: muchas entregas sin el código de quien recibe.`,
         'Pedirle a la fuente la evidencia de sus entregas sin confirmar y visitar una muestra.', { ref: g, fuente: g, magnitud: Math.abs(z) }));
       if (x.dis >= 3) out.push(item('fuente_disputas', 'alta', `${g}: ${x.dis} entregas en disputa`,
         'Varios comerciantes dicen que no recibieron lo que esta fuente registró.', 'Revisar las disputas juntas y la evidencia de la fuente.', { ref: g + '|dis', fuente: g, magnitud: x.dis }));
@@ -122,6 +124,23 @@
     const rz = {};
     for (const r of reports) { const k = r.city + (r.zone ? ' · ' + r.zone : ''); rz[k] = (rz[k] || 0) + 1; }
     for (const [k, n] of Object.entries(rz)) if (n >= 3) out.push(item('reportes_concentrados', 'media', `${n} reportes ciudadanos en ${k}`, 'Un reporte solo no sanciona; varios en la misma comuna abren revisión.', 'Cruzar con las entregas de esa comuna y programar visita.', { ref: k, magnitud: n / 3 }));
+
+    // 10. Monto fuera de rango: una entrega vale mucho más o mucho menos que la mediana de su tipo de apoyo.
+    // Umbral: más de 3 veces o menos de un tercio de la mediana (con al menos 5 entregas con monto en pesos).
+    const pesos = d => { const m = /\$\s*([\d.]+)/.exec(String(d.amount || '')); return m ? Number(m[1].replace(/\./g, '')) : null; };
+    const porApoyo = {};
+    for (const d of live) { const v = pesos(d); if (v) (porApoyo[d.support] = porApoyo[d.support] || []).push([d, v]); }
+    const cop = n => '$ ' + Math.round(n).toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+    for (const [apoyo, xs] of Object.entries(porApoyo)) {
+      if (xs.length < 5) continue;
+      const md = mediana(xs.map(x => x[1]));
+      for (const [d, v] of xs) {
+        const r = v / md;
+        if (r > 3 || r < 1 / 3) out.push(item('monto_fuera_de_rango', r > 10 || r < 0.1 ? 'alta' : 'media', `${apoyo} por ${cop(v)} cuando lo habitual es ${cop(md)}`,
+          `El monto es ${r >= 1 ? r.toFixed(1) + ' veces mayor' : (1 / r).toFixed(1) + ' veces menor'} que la mediana de ese tipo de apoyo (${cop(md)}). Puede ser un error de digitación o un desvío.`,
+          'Pedir el soporte de la entrega y corregir o anular el monto.', { ref: d.id, entregas: [d.id], persona: d.uid, magnitud: r >= 1 ? r / 3 : 1 / (3 * r) }));
+      }
+    }
 
     // Puntaje 0-100: severidad más magnitud, para ordenar la cola.
     for (const x of out) x.puntaje = Math.min(100, Math.round(SEV[x.severidad] * 25 + Math.min(25, (x.magnitud || 1) * 6)));

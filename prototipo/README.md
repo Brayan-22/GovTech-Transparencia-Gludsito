@@ -379,7 +379,10 @@ Para producción haría falta un código corto o un proveedor oficial con contra
 | GET | `/api/salud` | Estado del servicio |
 | GET | `/api/catalogo` | Ciudades, comunas, tipos de apoyo, fuentes y categorías de reporte |
 | GET | `/api/publico` | Datos abiertos agregados, con la verificación de privacidad |
-| GET | `/api/constancias/:codigo` | Verificar una constancia LG sin datos personales |
+| GET | `/api/apoyo-ejemplo` | Código (`{ constancia }`) de una entrega sembrada, confirmada y en el primer sello, para probar «Sigue tu apoyo» sin hacer una entrega; no gasta el límite de constancias |
+| GET | `/api/constancias/:codigo` | «Sigue tu apoyo»: los seis pasos de una constancia `LG-XXXX-XXXX` con sus huellas, sin datos personales (bloquea 10 min tras 15 códigos inexistentes) |
+| GET | `/api/abiertos/tablero.csv` y `.json` | Datos abiertos: tablero agregado (mínimo 10 personas por grupo) |
+| GET | `/api/abiertos/bitacora.csv` y `.json` | Datos abiertos: bitácora completa para recalcular la cadena |
 | POST | `/api/reportes` | Reporte anónimo (máximo 3 por dispositivo al día) |
 | POST | `/api/login` | Acceso temporal: `{"usuario", "clave"}` devuelve un token de sesión (429 tras 10 fallos) |
 | POST | `/api/consultas` | Fuente de apoyo: ¿ya tiene un apoyo de este tipo? Responde solo sí o no |
@@ -387,6 +390,7 @@ Para producción haría falta un código corto o un proveedor oficial con contra
 | POST | `/api/sms/entrante` | Webhook SMS firmado (HMAC `X-Webhook-Signature`); responde 200 aunque no haya cuota |
 | POST | `/api/sms/simulado` | Simulador web: `{de, texto}` → `{respuesta}`, sin gastar cuota |
 | GET | `/api/sms/presupuesto` | Cuota SMS: `{usados, maximo, restantes}` (funcionarios) |
+| POST | `/api/entregas/espejo` | Solo demo: refleja en la API una entrega hecha en la interfaz (sin cédula) para poder seguirla |
 | POST | `/api/entregas/:id/confirmar` | Confirmar con el código que dicta el comerciante |
 | POST | `/api/entregas/:id/sin-confirmar` | Cerrar la entrega sin código |
 | POST | `/api/entregas/:id/disputa` | El comerciante dice que no le llegó |
@@ -408,7 +412,9 @@ Para producción haría falta un código corto o un proveedor oficial con contra
 | POST | `/api/funcionarios/programas` | Crear un programa nuevo |
 
 El estado vive en memoria y se reinicia con el contenedor. La interfaz todavía funciona en modo
-demo con su propio estado en el navegador; conectar cada vista a estas rutas es el siguiente paso.
+demo con su propio estado en el navegador; las entregas, confirmaciones y disputas se reflejan en la
+API con `/api/entregas/espejo` para que «Sigue tu apoyo» y los datos abiertos las muestren. Conectar
+el resto de vistas a estas rutas es el siguiente paso.
 
 ## Qué hay
 
@@ -421,7 +427,7 @@ demo con su propio estado en el navegador; conectar cada vista a estas rutas es 
   - **Ciudadanía** (página pública): comercios esperando por ciudad y comuna, mapa, reactivación
     («¿volvieron a vender?»), % entregado frente a lo declarado y % confirmado por fuente, disputas,
     muro de necesidades verificadas con lo mínimo (tipo de negocio, ciudad, qué necesita, qué
-    evidencia se revisó y quién lo dio), verificación de constancias (LG) y aportes (AP), reportes
+    evidencia se revisó y quién lo dio), «Sigue un apoyo» (portada, segunda sección: con el botón «Probar con un apoyo de ejemplo»), reportes
     anónimos (límite de 3 por día y dispositivo) y guía de dónde denunciar. Los grupos de menos de 10
     personas no se publican con su número exacto.
   - **Comerciante**: simulador de WhatsApp (local) y SMS (usa `/api/sms/simulado` si la API está conectada, si no local). Se inscribe, pide lo que necesita con una foto

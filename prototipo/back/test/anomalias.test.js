@@ -102,3 +102,36 @@ test('ClickHouse apagado: la analítica se calcula en memoria sin red', async ()
   assert.ok(a.por_fuente.every(x => x.entregas >= 10));
   assert.equal(a.contratado_vs_confirmado[0].ciudad, 'Cali');
 });
+
+// Entregas de prueba: `n` por fuente, con `c` confirmadas, en lugares y días repartidos.
+function entregasDe(fuente, n, c, ini = 0, extra = {}) {
+  return Array.from({ length: n }, (_, i) => ({ id: `${fuente}${i}`, uid: 'U' + (ini + i), support: 'Kit', giver: fuente, city: 'Cali', place: 'P' + i, date: '2026-11-' + String(1 + (i % 28)).padStart(2, '0'), confirm: i < c ? 'si' : null, ...extra }));
+}
+const vivos = n => Array.from({ length: n }, (_, i) => ({ uid: 'U' + i, id: '91234' + String(10000 + i), city: 'Cali', sources: ['x'], records: ['R' + i] }));
+const vivo = () => ({ found: true, status: 'ALIVE' });
+
+test('varias fuentes con baja confirmación a la vez no se esconden entre sí', () => {
+  const buenas = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I'].flatMap((g, k) => entregasDe(g, 10, 6 + (k % 3), k * 10));
+  const malas = [['X', 1], ['Y', 2], ['Z', 3]].flatMap(([g, c], k) => entregasDe(g, 10, c, 100 + k * 10));
+  const items = A.detectar({ persons: vivos(200), deliveries: [...buenas, ...malas], verificar: vivo });
+  const baja = items.filter(x => x.tipo === 'fuente_baja_confirmacion').map(x => x.fuente).sort();
+  assert.deepEqual(baja, ['X', 'Y', 'Z']);
+  assert.match(items.find(x => x.fuente === 'X').explicacion, /mediana/);
+});
+
+test('monto fuera de rango: compara contra la mediana de su tipo de apoyo', () => {
+  const ds = entregasDe('A', 10, 5, 0, { amount: '$ 1.500.000', support: 'Capital semilla' });
+  ds.push({ ...entregasDe('B', 1, 0, 50)[0], id: 'raro', support: 'Capital semilla', amount: '$ 80.000.000' });
+  ds.push({ ...entregasDe('B', 1, 0, 51)[0], id: 'normal', support: 'Capital semilla', amount: '$ 1.800.000' });
+  const items = A.detectar({ persons: vivos(60), deliveries: ds, verificar: vivo }).filter(x => x.tipo === 'monto_fuera_de_rango');
+  assert.deepEqual(items.map(x => x.entregas[0]), ['raro']);
+  assert.equal(items[0].severidad, 'alta');
+  assert.ok(!/\d{7,}/.test(items[0].titulo.replace(/\$ [\d.]+/g, '')));
+});
+
+test('monto: con pocas entregas con valor en pesos no se opina', () => {
+  const ds = entregasDe('A', 3, 3, 0, { amount: '$ 1.000.000' });
+  ds.push({ ...entregasDe('B', 1, 0, 50)[0], id: 'x', amount: '$ 90.000.000' });
+  const items = A.detectar({ persons: vivos(60), deliveries: ds, verificar: vivo });
+  assert.equal(items.filter(x => x.tipo === 'monto_fuera_de_rango').length, 0);
+});

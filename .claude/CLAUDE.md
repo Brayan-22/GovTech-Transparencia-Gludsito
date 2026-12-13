@@ -7,8 +7,13 @@ llegar a quien no ha recibido nada. Población objetivo: **comerciantes y vended
 (unidad productiva, no hogar); cada ciudad lleva su propio registro y las ayudas de alcaldías, nación
 y privados no se cruzan. Restricciones del reto: sin datos personales (publicar solo agregado o anonimizado);
 usuarios con celulares de gama baja, poca conectividad y poca habilidad digital. No hay datasets ni
-APIs oficiales. Criterios: pertinencia 30 %, viabilidad 25 %, impacto 25 %, ejecución 20 %.
-Entregables: link desplegado que el jurado pueda probar y video de máximo 2 min; cierre de entregas
+APIs oficiales. Criterios de la página del reto (hack.usecroma.com/retos/apoyos-que-se-pueden-seguir,
+versión texto con `/md`; cada uno de 1 a 5): impacto público 30 % (un apoyo se sigue de principio a
+fin y el comerciante sabe en qué va), solución técnica 25 % (cruce de las tres ciudades,
+duplicidades antes de entregar, solo agregados, datos.gov.co y DANE), innovación 20 % (WhatsApp,
+abrir la información), viabilidad 15 % (gama baja, sin datos reales), pitch 10 % (historia de un
+comerciante: se registra, recibe, consulta y se ve en el tablero). Entregables: link desplegado que
+el jurado pueda probar y video con pitch y demo, idealmente de 1 a 1,5 min (máximo 2); cierre de entregas
 dom 13-dic 13:00. Detalle del evento en `docs/hackathon-brief.md` (local, no versionado).
 
 **Repo público** (`origin` en GitHub): nada de secretos, datos personales reales ni `engram.duckdb`

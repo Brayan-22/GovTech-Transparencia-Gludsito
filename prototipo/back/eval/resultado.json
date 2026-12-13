@@ -1,0 +1,211 @@
+{
+  "semilla": 4081177,
+  "conjunto": {
+    "comerciantes": 327,
+    "registros": 429,
+    "entregas": 219,
+    "anomalias_inyectadas": 35,
+    "casos_legitimos_dificiles": 134
+  },
+  "hallazgos_detector": 41,
+  "por_tipo": {
+    "apoyo_duplicado": {
+      "cubierto": true,
+      "casos": 8,
+      "encontrados": 8,
+      "escapados": 0,
+      "hallazgos": 8,
+      "falsas_alarmas": 0,
+      "precision_pct": 100,
+      "exhaustividad_pct": 100
+    },
+    "cedula_fallecida": {
+      "cubierto": true,
+      "casos": 5,
+      "encontrados": 5,
+      "escapados": 0,
+      "hallazgos": 5,
+      "falsas_alarmas": 0,
+      "precision_pct": 100,
+      "exhaustividad_pct": 100
+    },
+    "cedula_inexistente": {
+      "cubierto": true,
+      "casos": 4,
+      "encontrados": 4,
+      "escapados": 0,
+      "hallazgos": 4,
+      "falsas_alarmas": 0,
+      "precision_pct": 100,
+      "exhaustividad_pct": 100
+    },
+    "cedula_nombres_distintos": {
+      "cubierto": true,
+      "casos": 4,
+      "encontrados": 4,
+      "escapados": 0,
+      "hallazgos": 4,
+      "falsas_alarmas": 0,
+      "precision_pct": 100,
+      "exhaustividad_pct": 100
+    },
+    "ciudad_distinta": {
+      "cubierto": true,
+      "casos": 0,
+      "encontrados": 0,
+      "escapados": 0,
+      "hallazgos": 7,
+      "falsas_alarmas": 4,
+      "precision_pct": 42.9,
+      "exhaustividad_pct": null
+    },
+    "consultas_sin_entrega": {
+      "cubierto": true,
+      "casos": 1,
+      "encontrados": 1,
+      "escapados": 0,
+      "hallazgos": 1,
+      "falsas_alarmas": 0,
+      "precision_pct": 100,
+      "exhaustividad_pct": 100
+    },
+    "fuente_baja_confirmacion": {
+      "cubierto": true,
+      "casos": 2,
+      "encontrados": 0,
+      "escapados": 2,
+      "hallazgos": 0,
+      "falsas_alarmas": 0,
+      "precision_pct": null,
+      "exhaustividad_pct": 0
+    },
+    "fuente_disputas": {
+      "cubierto": true,
+      "casos": 1,
+      "encontrados": 1,
+      "escapados": 0,
+      "hallazgos": 1,
+      "falsas_alarmas": 0,
+      "precision_pct": 100,
+      "exhaustividad_pct": 100
+    },
+    "fuera_de_territorio": {
+      "cubierto": true,
+      "casos": 3,
+      "encontrados": 3,
+      "escapados": 0,
+      "hallazgos": 3,
+      "falsas_alarmas": 0,
+      "precision_pct": 100,
+      "exhaustividad_pct": 100
+    },
+    "inscripciones_en_lote": {
+      "cubierto": true,
+      "casos": 1,
+      "encontrados": 1,
+      "escapados": 0,
+      "hallazgos": 1,
+      "falsas_alarmas": 0,
+      "precision_pct": 100,
+      "exhaustividad_pct": 100
+    },
+    "monto_fuera_de_rango": {
+      "cubierto": true,
+      "casos": 3,
+      "encontrados": 3,
+      "escapados": 0,
+      "hallazgos": 3,
+      "falsas_alarmas": 0,
+      "precision_pct": 100,
+      "exhaustividad_pct": 100
+    },
+    "rafaga_entregas": {
+      "cubierto": true,
+      "casos": 2,
+      "encontrados": 2,
+      "escapados": 0,
+      "hallazgos": 3,
+      "falsas_alarmas": 1,
+      "precision_pct": 66.7,
+      "exhaustividad_pct": 100
+    },
+    "reportes_concentrados": {
+      "cubierto": true,
+      "casos": 1,
+      "encontrados": 1,
+      "escapados": 0,
+      "hallazgos": 1,
+      "falsas_alarmas": 0,
+      "precision_pct": 100,
+      "exhaustividad_pct": 100
+    }
+  },
+  "total": {
+    "casos": 35,
+    "encontrados": 33,
+    "escapados": 2,
+    "hallazgos": 41,
+    "falsas_alarmas": 5,
+    "precision_pct": 87.8,
+    "exhaustividad_pct": 94.3
+  },
+  "solo_tipos_con_detector": {
+    "casos": 35,
+    "encontrados": 33,
+    "escapados": 2,
+    "hallazgos": 41,
+    "falsas_alarmas": 5,
+    "precision_pct": 87.8,
+    "exhaustividad_pct": 94.3
+  },
+  "escapados": [
+    {
+      "id": "C22",
+      "tipo": "fuente_baja_confirmacion",
+      "variante": "10 % confirmado, entregas dispersas",
+      "cubierto": true
+    },
+    {
+      "id": "C23",
+      "tipo": "fuente_baja_confirmacion",
+      "variante": "31 % confirmado, entregas dispersas",
+      "cubierto": true
+    }
+  ],
+  "falsas_alarmas": [
+    {
+      "tipo": "rafaga_entregas",
+      "severidad": "media",
+      "titulo": "7 entregas de Alcaldía de Pereira en Cuba el 2026-11-20",
+      "origen": "jornada legítima de 7 entregas, todas confirmadas, en un lugar y un día"
+    },
+    {
+      "tipo": "ciudad_distinta",
+      "severidad": "baja",
+      "titulo": "Entrega en Pereira a alguien registrado en Manizales",
+      "origen": "comerciante que se mudó de ciudad y recibió allá"
+    },
+    {
+      "tipo": "ciudad_distinta",
+      "severidad": "baja",
+      "titulo": "Entrega en Manizales a alguien registrado en Cali",
+      "origen": "comerciante que se mudó de ciudad y recibió allá"
+    },
+    {
+      "tipo": "ciudad_distinta",
+      "severidad": "baja",
+      "titulo": "Entrega en Cali a alguien registrado en Manizales",
+      "origen": "comerciante que se mudó de ciudad y recibió allá"
+    },
+    {
+      "tipo": "ciudad_distinta",
+      "severidad": "baja",
+      "titulo": "Entrega en Pereira a alguien registrado en Cali",
+      "origen": "comerciante que se mudó de ciudad y recibió allá"
+    }
+  ],
+  "falsas_alarmas_por_severidad": {
+    "media": 1,
+    "baja": 4
+  }
+}
