@@ -357,9 +357,9 @@
     const top = com.lista.filter(x => x.valor >= 1e8).slice(0, 5);
     return `<section class="band" id="s-real"><div class="wrap">
       <div class="sechead"><h2>Desde el sismo se firmaron ${num(ahora.n)} contratos de urgencia en las tres ciudades. SECOP dice cuánto se contrató, no a quién le llegó</h2><p class="muted">Datos reales y públicos, no del prototipo. En el mismo periodo de 2025 fueron ${num(antes.n)}.</p></div>
-      <div class="big3"><div class="a"><b>${mil(ahora.v).replace(' mil millones', ' mil M')}</b><span>en contratos de urgencia manifiesta desde el ${esc(s.periodo.desde.split('-').reverse().join('/'))}</span></div><div class="b"><b>${mil(com.valor).replace(' mil millones', ' mil M')}</b><span>en ${com.contratos} contratos para comerciantes y unidades productivas</span></div><div class="c"><b>${num(REAL.reto.unidades_productivas_afectadas_cali)}</b><span>unidades productivas afectadas solo en Cali</span></div></div>
+      <div class="big3"><div class="a"><b>${mil(ahora.v).replace(' mil millones', '<small> mil millones</small>')}</b><span>en contratos de urgencia manifiesta desde el ${esc(s.periodo.desde.split('-').reverse().join('/'))}</span></div><div class="b"><b>${mil(com.valor).replace(' mil millones', '<small> mil millones</small>')}</b><span>en ${com.contratos} contratos para comerciantes y unidades productivas</span></div><div class="c"><b>${num(REAL.reto.unidades_productivas_afectadas_cali)}</b><span>unidades productivas afectadas solo en Cali</span></div></div>
       <div class="two" style="margin-top:20px">
-        <div><h3>Contratos para comerciantes, según SECOP II</h3>${top.map(x => `<div class="erow"><div class="ehead"><b>${esc(x.entidad.replace(/ - .*/, '').slice(0, 48))}</b><span class="epct">${mil(x.valor).replace(' mil millones', '')}<small> mil M</small></span></div><small class="emeta">${esc(x.ciudad)} · ${esc(x.fecha)} · ${esc(x.objeto.slice(0, 120))}… ${x.url ? `<a href="${esc(x.url)}" target="_blank" rel="noopener">Ver en SECOP</a>` : ''}</small></div>`).join('')}</div>
+        <div><h3>Contratos para comerciantes, según SECOP II</h3>${top.map(x => `<div class="erow"><div class="ehead"><b>${esc(x.entidad.replace(/ - .*/, '').slice(0, 48))}</b><span class="epct">${mil(x.valor).replace(' mil millones', '')}<small> mil millones</small></span></div><small class="emeta">${esc(x.ciudad)} · ${esc(x.fecha)} · ${esc(x.objeto.slice(0, 120))}… ${x.url ? `<a href="${esc(x.url)}" target="_blank" rel="noopener">Ver en SECOP</a>` : ''}</small></div>`).join('')}</div>
         <div><h3>Cuánta gente trabaja en la informalidad</h3>${C.CITIES.map(c => { const x = d.ciudades[c]; return x ? `<div class="erow"><div class="ehead"><b>${esc(c)}</b><span class="epct">${String(x.informalidad_pct).replace('.', ',')} %<small> informal</small></span></div><div class="bar" style="width:${x.informalidad_pct * 2}%"><i class="c" style="width:100%"></i></div><small class="emeta">${num(Math.round(x.informales_miles * 1000))} personas ocupadas en la informalidad · ${esc(x.area)}</small></div>` : ''; }).join('')}
         <p class="muted small">Llegó conecta lo que se contrató con lo que el comerciante confirma que recibió, con el código LLEGÓ.</p></div>
       </div>
@@ -960,11 +960,11 @@
     if (!p) return '';
     const chk = C.checkDelivery(d.dels, p.uid, S.point.support, S.rule);
     const what = S.rule === 'any' ? 'un apoyo' : `${SUP_SHORT[S.point.support].toLowerCase()}`;
-    if (chk.level === 'block') return `<div class="result bad"><span class="big">${ico('x', 34)}</span><h2>Sí: ya tiene ${esc(what)}</h2>${reg(p.id)}<p style="margin:0"><b>No se puede entregar otra vez.</b> Quedó registrado como duplicado evitado. No te decimos de quién ni cuándo; si crees que es un error, un funcionario lo revisa.</p></div>`;
+    if (chk.level === 'block') return `<div class="result bad"><span class="big">${ico('x', 34)}</span><h2>Sí, ya tiene ${esc(what)}: no entregar</h2>${reg(p.id)}<p style="margin:0"><b>No se puede entregar otra vez.</b> Quedó registrado como duplicado evitado. No te decimos de quién ni cuándo; si crees que es un error, un funcionario lo revisa.</p></div>`;
     const off = S.point.offer ? S.offers.find(o => o.id === S.point.offer) : null;
     const offN = off ? S.needs.find(x => x.id === off.need) : null;
     const hint = off && offN && d.ridToUid[offN.rid] === p.uid ? `<p class="note" style="margin:0 0 14px">${ico('heart', 18)}<span>Entregas el aporte <b>${esc(off.code)}</b> de ${esc(off.donor)}: ${esc(off.label)}.</span></p>` : '';
-    return `<div class="result ok"><span class="big">${ico('check', 34)}</span><h2>No: no tiene ${esc(what)}. Puede recibir</h2>${reg(p.id)}${hint}<button class="btn" data-act="deliver" data-u="${p.uid}">${ico('check')} Entregar y pedir el código</button><p class="muted small" style="margin:12px 0 0">Pídele la cédula física. Al tocar el botón, le llega un código de un solo uso para confirmar.</p></div>`;
+    return `<div class="result ok"><span class="big">${ico('check', 34)}</span><h2>No tiene ${esc(what)}: puede recibir</h2>${reg(p.id)}${hint}<button class="btn" data-act="deliver" data-u="${p.uid}">${ico('check')} Entregar y pedir el código</button><p class="muted small" style="margin:12px 0 0">Pídele la cédula física. Al tocar el botón, le llega un código de un solo uso para confirmar.</p></div>`;
   }
   function lookup(ced) {
     const P = S.point; P.ced = C.digits(ced);
@@ -1376,7 +1376,7 @@
     document.body.dataset.view = v;
     $('#role').innerHTML = ROLE[v] || '';
     const en = $('#enter');
-    if (v === 'inicio') { en.textContent = 'Entrar'; en.removeAttribute('aria-label'); }
+    if (v === 'inicio') { en.textContent = 'Elegir perfil'; en.removeAttribute('aria-label'); }
     else {
       // En celular el botón dice en qué vista se está (la etiqueta de rol no cabe); en escritorio, «Cambiar de vista».
       en.innerHTML = `<span class="ewide">Cambiar de vista</span><span class="enarrow">${ROLE_NAME[v]}</span><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>`;
