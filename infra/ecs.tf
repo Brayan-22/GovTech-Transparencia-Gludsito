@@ -85,10 +85,13 @@ resource "aws_ecs_task_definition" "api" {
       { name = "SMS_BUDGET_FILE", value = var.sms_budget_file },
       { name = "SMS_MAX_PER_NUMBER", value = tostring(var.sms_max_per_number) },
       { name = "SMS_DEBUG_PAYLOAD", value = var.sms_debug_payload ? "1" : "0" },
+      # Canal WhatsApp (Kapso). KAPSO_API_URL no se define: la API usa su valor por defecto.
+      { name = "WHATSAPP_MAX", value = tostring(var.whatsapp_max) },
       ],
       # Vacías equivalen a no definidas: no se mandan.
       var.sms_send_url == "" ? [] : [{ name = "SMS_SEND_URL", value = var.sms_send_url }],
       var.sms_send_body == "" ? [] : [{ name = "SMS_SEND_BODY", value = var.sms_send_body }],
+      var.kapso_phone_number_id == "" ? [] : [{ name = "KAPSO_PHONE_NUMBER_ID", value = var.kapso_phone_number_id }],
     )
 
     secrets = local.container_secrets

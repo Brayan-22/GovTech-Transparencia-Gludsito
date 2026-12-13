@@ -23,6 +23,12 @@ llego_demo      = true
 # sms_debug_payload  = false
 # Opcionales: sms_send_auth_header, sms_send_auth_prefix, sms_send_body, sms_budget_file.
 
+# Canal WhatsApp real (Kapso). Carga antes KAPSO_API_KEY y KAPSO_WEBHOOK_SECRET en SSM y agrégalos a ssm_secrets.
+# El webhook de Kapso apunta a https://<dominio de CloudFront>/api/whatsapp/entrante (evento
+# whatsapp.message.received) con el mismo secreto que KAPSO_WEBHOOK_SECRET.
+# kapso_phone_number_id = "..."   # vacío (por defecto): WhatsApp simulado
+# whatsapp_max          = 300
+
 # Bitácora (si la app la incluye): minutos entre sellos y sellado en OpenTimestamps.
 sello_minutos   = 30
 ots_desactivado = false
