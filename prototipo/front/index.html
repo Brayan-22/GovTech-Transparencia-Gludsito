@@ -635,6 +635,8 @@ details.tech ul.acts{max-height:min(360px,50vh)}
 .foco{outline:3px solid var(--sun);outline-offset:6px;border-radius:var(--rs);animation:foco 1.4s var(--curva) 2}
 @keyframes foco{50%{outline-offset:12px}}
 body.conguia{padding-bottom:120px}body.conguia .tourbtn{display:none}
+/* .guia{display:flex} va después de [hidden]{display:none} y le ganaba: «Ahora no» no ocultaba la barra y el botón del recorrido quedaba encima */
+.guia[hidden]{display:none}
 @media(max-width:600px){.guia{gap:8px 12px;padding-top:14px}.guia b{font-size:17px}.guia span{font-size:15px}body.conguia{padding-bottom:230px}}
 @media(prefers-reduced-motion:reduce){.foco{animation:none}}
 /* accesibilidad: un detalle discreto en la cabecera, no el foco */
