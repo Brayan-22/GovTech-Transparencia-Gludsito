@@ -574,6 +574,8 @@ details.tech{margin-top:22px;border-top:1px solid var(--line);padding-top:6px}
 details.tech summary{min-height:44px;display:flex;align-items:center;cursor:pointer;font-weight:700;color:var(--acc)}
 details.tech ul.acts{max-height:min(360px,50vh)}
 .vbox .cadena{margin:14px 0 6px}
+/* pantallas bajas: el recorrido queda solo en su círculo (el texto sigue para lectores de pantalla) */
+@media(max-height:760px){.tourbtn{padding:0 6px;min-height:52px;gap:0}.tourbtn>span:last-child{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}}
 /* accesibilidad: un detalle discreto en la cabecera, no el foco */
 .skip{position:absolute;left:12px;top:-60px;z-index:60;background:var(--btn);color:#fff;padding:10px 16px;border-radius:99px;font-weight:700}
 .skip:focus{top:10px}
