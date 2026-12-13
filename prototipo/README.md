@@ -18,7 +18,7 @@ Un solo registro cruza Manizales, Pereira y Cali con todas las fuentes de apoyo.
 
 ### 1. Comerciante informal
 
-Entra por el chat de la vista del comerciante. Por WhatsApp todo es simulado en la página. Por SMS el simulador web usa el backend y la línea real usa el mismo flujo (ver «Canal SMS»). Se inscribe con cédula, nombre, ciudad, qué vende y qué le pasó. El sistema lo busca en las listas antes de crear otro registro: si ya está, o su cédula es muy parecida, responde su seguimiento sin duplicar. No hay una validación de identidad contra la Registraduría en este paso. La verificación de la cédula ocurre después, en el punto de entrega, y la evidencia la revisa un funcionario antes de publicar una necesidad en el muro. Al recibir, confirma con su código LLEGÓ de un solo uso o dice que no le llegó. Después consulta su estado y responde si volvió a vender.
+Entra por el chat de la vista del comerciante. En la página el chat de WhatsApp es un simulador; el botón de la portada abre la línea real de prueba (Kapso), que usa el mismo flujo. Por SMS el simulador web usa el backend y la línea real usa el mismo flujo (ver «Canal SMS»). Se inscribe con cédula, nombre, ciudad, qué vende y qué le pasó. El sistema lo busca en las listas antes de crear otro registro: si ya está, o su cédula es muy parecida, responde su seguimiento sin duplicar. No hay una validación de identidad contra la Registraduría en este paso. La verificación de la cédula ocurre después, en el punto de entrega, y la evidencia la revisa un funcionario antes de publicar una necesidad en el muro. Al recibir, confirma con su código LLEGÓ de un solo uso o dice que no le llegó. Después consulta su estado y responde si volvió a vender.
 
 ### 2. Fuente de apoyo
 
@@ -379,6 +379,14 @@ Lo que hoy es prueba y no debe venderse como terminado:
 - **Dependencia del celular y del túnel:** la línea depende de un teléfono encendido con su SIM y del túnel activo. El tramo público va por HTTPS de Cloudflare y adentro de Docker viaja en claro hasta nginx.
 
 Para producción haría falta un código corto o un proveedor oficial con contrato, una base de datos en vez de memoria, guardar los números cifrados fuera de la sesión, autenticar al operador que registra entregas y una cuota contratada según el volumen real.
+## Ponlo a prueba (simulacro de trampas)
+
+En la portada, la sección «Ponlo a prueba» corre cinco intentos de fraude contra las reglas reales:
+recibir dos veces, cambiar un dígito de la cédula, usar la cédula de un fallecido, adivinar el código
+LLEGÓ y alterar la bitácora. `POST /api/simulacro` (o `/api/simulacro/<intento>`) los ejecuta en un
+registro aparte, sin red y con datos ficticios (`back/src/simulacro.js`): no cambia la demo ni escribe
+en Croma o ClickHouse. La cifra «que no salieron» usa los valores de referencia ficticios de cada apoyo.
+
 ## Guía financiera con IA (opción 7 del chat y PLATA por WhatsApp)
 
 «Qué hacer con la plata del apoyo» tiene tres piezas, y las tres sirven a todos los canales:

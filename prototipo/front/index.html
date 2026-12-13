@@ -595,6 +595,31 @@ details.tech ul.acts{max-height:min(360px,50vh)}
 .geomap .leaflet-bar a{width:40px;height:40px;line-height:40px;font-size:20px}
 /* pantallas bajas: el recorrido queda solo en su círculo (el texto sigue para lectores de pantalla) */
 @media(max-height:760px){.tourbtn{padding:0 6px;min-height:52px;gap:0}.tourbtn>span:last-child{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}}
+/* medida del reto en la portada */
+.meta{display:flex;gap:14px;align-items:center;margin:14px 0 10px;padding:14px 16px;border-radius:var(--r);background:#ffffff14}
+.meta b{font-family:var(--disp);font-weight:800;font-size:clamp(34px,4vw,46px);line-height:1;color:var(--sun);font-variant-numeric:tabular-nums;white-space:nowrap}
+.meta span{font-size:16px;line-height:1.35;color:var(--onm)}.meta strong{color:var(--on)}
+/* ponlo a prueba */
+.simtop{display:flex;flex-wrap:wrap;gap:14px 28px;align-items:center;margin-bottom:18px}
+.simnum{list-style:none;display:flex;flex-wrap:wrap;gap:6px 24px;margin:0;padding:0;color:var(--mut)}
+.simnum b{font-family:var(--disp);font-size:24px;color:var(--ink);font-variant-numeric:tabular-nums;margin-right:4px}
+.sims{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+.sims li{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:14px;align-items:start;background:var(--bg);border-radius:var(--r);padding:16px 18px}
+.sims h3{margin:0 0 2px;font-size:19px}.sims p{margin:0}.sims .simres{margin-top:8px}
+.simn{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;background:var(--track);font-family:var(--disp);font-weight:800}
+.sims li.ok{background:var(--okbg)}.sims li.ok .simn{background:var(--ok);color:var(--bg)}.sims li.ok .simres b{color:var(--ok)}
+.sims li.bad{background:var(--badbg)}.sims li.bad .simn{background:var(--bad);color:var(--bg)}.sims li.bad .simres b{color:var(--bad)}
+@media(max-width:600px){.sims li{grid-template-columns:auto minmax(0,1fr)}.sims li>.btn{grid-column:2;justify-self:start}}
+/* recorrido guiado: una barra abajo con el paso que sigue */
+.guia{position:fixed;left:0;right:0;bottom:0;z-index:29;display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center;justify-content:space-between;background:var(--ink);color:var(--bg);padding:12px max(5vw,16px) calc(12px + env(safe-area-inset-bottom));box-shadow:0 -8px 24px -12px #00000066}
+.guia>div:not(.gbar):not(.gbtn){flex:1 1 260px;min-width:0}
+.guia b{display:block;font-family:var(--disp);font-size:18px;line-height:1.25}.guia b small{font-family:var(--text);font-weight:700;font-size:13px;color:var(--sun);margin-right:6px}
+.guia span{display:block;font-size:15px;opacity:.82}
+.gbtn{display:flex;align-items:center;gap:6px 14px;flex-wrap:wrap}.guia .linkbtn{color:inherit}.guia .x{color:inherit;background:transparent;border:0;min-width:44px;min-height:44px;cursor:pointer}
+.gbar{position:absolute;left:0;right:0;top:0;height:4px;background:#ffffff22}.gbar i{display:block;height:100%;background:var(--sun);transition:width .4s var(--curva)}
+body.conguia{padding-bottom:96px}body.conguia .tourbtn{display:none}
+@media(max-width:600px){.guia{gap:6px 12px;padding-top:12px}.guia span{display:none}.guia b{font-size:17px}body.conguia{padding-bottom:110px}}
+@media(prefers-reduced-motion:reduce){.gbar i{transition:none}}
 /* accesibilidad: un detalle discreto en la cabecera, no el foco */
 .skip{position:absolute;left:12px;top:-60px;z-index:60;background:var(--btn);color:#fff;padding:10px 16px;border-radius:99px;font-weight:700}
 .skip:focus{top:10px}
@@ -644,11 +669,12 @@ body[data-view]:not([data-view=inicio]) .top .a11yb{color:var(--onm);border-colo
 <main id="view" tabindex="-1"><section class="band deep"><div class="wrap"><h1>Cargando la información pública…</h1></div></section></main>
 <footer class="foot"><div class="wrap">
   <p><b>Llegó</b> une a comerciantes, fuentes de apoyo, funcionarios y ciudadanía en un solo registro. Es un prototipo hecho en la GovTech Hackathon 2026 para el reto «Apoyos que se pueden seguir» de MinTIC.</p>
-  <p>Todos los datos son ficticios: no es un registro oficial, no entrega apoyos ni envía mensajes reales. Lo que hagas en esta demo se guarda solo en este navegador.</p>
-  <p>Escenario del reto: sismo de magnitud 7,4 del 10 de agosto de 2026 en el Eje Cafetero y el Valle; solo en Cali, 7.263 unidades productivas afectadas.</p>
+  <p>Las personas, inscripciones y entregas son ficticias: no es un registro oficial ni entrega apoyos. Las cifras de contratos (SECOP II) y de informalidad (DANE) sí son reales y llevan su fuente. La línea de WhatsApp y la de SMS son de prueba: no escribas datos reales. Lo que hagas en esta demo se guarda solo en este navegador.</p>
+  <p>Escenario del reto: sismo de magnitud 7,4 del 10 de agosto de 2026, con epicentro en San José del Palmar (Chocó), que afectó a Manizales, Pereira y Cali; solo en Cali, 7.263 unidades productivas afectadas.</p>
 </div></footer>
 <button class="tourbtn" id="tourbtn" data-act="tour" aria-expanded="false" aria-controls="tour"><span class="ring" id="tourn">0/7</span><span>Recorrido<span class="lbl"> de la demo</span></span></button>
 <aside class="tour" id="tour" hidden aria-label="Recorrido de la demo"></aside>
+<div class="guia" id="guia" hidden role="region" aria-label="Recorrido guiado" aria-live="polite"></div>
 <dialog id="modal" aria-labelledby="mtitle"><div class="dh"><h2 id="mtitle"></h2><button class="x" data-act="close" aria-label="Cerrar"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div><div class="db" id="mbody"></div></dialog>
 <div id="toast" role="status" aria-live="polite"></div>
 <script src="core.js"></script>

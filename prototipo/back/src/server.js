@@ -186,6 +186,8 @@ const routes = [
   ['POST', /^\/api\/entregas\/(E\d+)\/disputa$/, (req, res, m) => out(res, S.disputar(st, m[1])), true],
   // Acceso temporal de demostración
   // Guía financiera: Claude redacta la respuesta apoyado en las reglas fijas; sin llave o si falla, responden las reglas.
+  // «Ponlo a prueba»: intentos de fraude contra las reglas reales, sobre un registro aparte (no toca la demo).
+  ['POST', /^\/api\/simulacro(?:\/([a-z]+))?$/, async (req, res, m) => out(res, await require('./simulacro.js').correr(m[1])), true],
   ['GET', /^\/api\/finanzas\/estado$/, (req, res) => send(res, 200, { motor: asesor.activo() ? 'claude' : 'reglas', modelo: asesor.activo() ? asesor.cfg.modelo : null })],
   ['POST', /^\/api\/finanzas\/chat$/, async (req, res) => out(res, await asesor.responder(clientId(req), await readJson(req))), true],
   // Acceso abierto de la demo: sesión de invitado sin usuario ni clave. Fuera del modo demo no existe.

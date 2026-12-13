@@ -283,6 +283,7 @@
         <div class="wgrid" style="--cols:${cols}" role="img" aria-label="${st.c} comercios confirmaron, ${st.r} recibieron sin confirmar y ${st.w} siguen esperando, de ${st.total} inscritos">${st.list.map(x => `<i class="${x.s === 'w' ? '' : x.s}${x.n ? ' n' : ''}"></i>`).join('')}</div>
         <figcaption>Cada cuadro es uno de los ${num(st.total)} comercios inscritos${S.city === 'Todas' ? '' : ' en ' + S.city}; los anaranjados siguen esperando. Datos ficticios del prototipo.</figcaption>
       </figure>
+        ${st.c + st.r ? `<p class="meta"><b>${Math.round(100 * st.c / (st.c + st.r))} %</b><span>de los comercios que recibieron un apoyo ya confirmaron con su código que les llegó. <strong>Meta: 100 %.</strong></span></p>` : ''}
         <ul class="figs">
           <li><i class="sw c"></i><b>${num(st.c)}</b> confirmaron que les llegó</li>
           <li><i class="sw r"></i><b>${num(st.r)}</b> recibieron y falta que lo confirmen</li>
@@ -291,7 +292,7 @@
       </div>
     </div></section>
     <div class="awning" aria-hidden="true"></div>
-    ${trackSec()}${citiesSec()}${entitiesSec()}${toolsSec()}${realSec()}${chainSec()}
+    ${trackSec()}${citiesSec()}${entitiesSec()}${toolsSec()}${realSec()}${pruebaSec()}${chainSec()}
     ${fold('reactiva', 'Reactivación: quién volvió a vender', reactivSec())}${fold('donar', 'Muro de necesidades', muroSec())}${fold('ultimo', 'Últimas entregas', feedSec())}${fold('datos', 'Tus datos y descargas', privacySec())}`;
   }
   // Secciones del final de la portada: plegadas por defecto. Qué está abierto sobrevive a los renders.
@@ -438,7 +439,7 @@
     const com = s.para_comerciantes;
     const top = com.lista.filter(x => x.valor >= 1e8).slice(0, 5);
     return `<section class="band" id="s-real"><div class="wrap">
-      <div class="sechead"><h2>Desde el sismo se firmaron ${num(ahora.n)} contratos de urgencia en las tres ciudades. SECOP dice cuánto se contrató, no a quién le llegó</h2><p class="muted">Datos reales y públicos, no del prototipo. En el mismo periodo de 2025 fueron ${num(antes.n)}.</p></div>
+      <div class="sechead"><h2>Desde el sismo se firmaron ${num(ahora.n)} contratos de urgencia en las tres ciudades. SECOP dice cuánto se contrató, no a quién le llegó</h2><p class="muted">Datos reales y públicos, no del prototipo. En el mismo periodo de 2025 fueron ${num(antes.n)}. <b>Una cifra no es una acusación:</b> SECOP muestra lo contratado y las entidades pueden reportar los pagos después.</p></div>
       <div class="big3"><div class="a"><b>${mil(ahora.v).replace(' mil millones', '<small> mil millones</small>')}</b><span>en contratos de urgencia manifiesta desde el ${esc(s.periodo.desde.split('-').reverse().join('/'))}</span></div><div class="b"><b>${mil(com.valor).replace(' mil millones', '<small> mil millones</small>')}</b><span>en ${com.contratos} contratos para comerciantes y unidades productivas</span></div><div class="c"><b>${num(REAL.reto.unidades_productivas_afectadas_cali)}</b><span>unidades productivas afectadas solo en Cali</span></div></div>
       <div class="two" style="margin-top:20px">
         <div><h3>Contratos para comerciantes, según SECOP II</h3>${top.map(x => `<div class="erow"><div class="ehead"><b>${esc(x.entidad.replace(/ - .*/, '').slice(0, 48))}</b><span class="epct">${mil(x.valor).replace(' mil millones', '')}<small> mil millones</small></span></div><small class="emeta">${esc(x.ciudad)} · ${esc(x.fecha)} · ${esc(x.objeto.slice(0, 120))}… ${x.url ? `<a href="${esc(x.url)}" target="_blank" rel="noopener">Ver en SECOP</a>` : ''}</small></div>`).join('')}</div>
@@ -446,6 +447,46 @@
         <p class="muted small">Llegó conecta lo que se contrató con lo que el comerciante confirma que recibió, con el código LLEGÓ.</p></div>
       </div>
       <p class="small muted">Fuentes: <a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.fuente)}</a>, consultado el ${esc(REAL.generado.slice(0, 10))}; <a href="${esc(d.url)}" target="_blank" rel="noopener">${esc(d.fuente)}</a>; <a href="${esc(REAL.reto.url)}" target="_blank" rel="noopener">${esc(REAL.reto.fuente)}</a>.</p>
+    </div></section>`;
+  }
+  // «Ponlo a prueba»: cinco intentos de fraude que la API corre contra sus reglas reales, en un registro aparte.
+  const TRAMPAS = [
+    ['doble', 'Recibir dos veces', 'Otra fuente intenta entregarle el mismo apoyo a alguien que ya lo recibió.'],
+    ['digito', 'Cambiar un dígito de la cédula', 'Alguien ya inscrito se inscribe otra vez con un número cambiado.'],
+    ['fallecida', 'Cobrar con la cédula de un fallecido', 'Se pide un apoyo con una cédula cancelada por muerte.'],
+    ['codigo', 'Confirmar sin el comerciante', 'Quien entrega intenta adivinar el código LLEGÓ.'],
+    ['bitacora', 'Borrar el rastro', 'Alguien con acceso cambia un paso ya anotado en la bitácora.']
+  ];
+  let SIM = {}, simBusy = '', simError = '';
+  async function correrSim(id) {
+    if (simBusy) return;
+    simBusy = id || 'todos'; simError = ''; keepY(() => {});
+    try {
+      const r = await apiFetch('/api/simulacro' + (id ? '/' + id : ''), { method: 'POST' });
+      const j = await r.json();
+      if (!r.ok) throw new Error(j.error || 'no respondió');
+      j.resultados.forEach(x => { SIM[x.id] = x; });
+    } catch (e) { simError = e.message; }
+    simBusy = ''; keepY(() => {});
+  }
+  function pruebaSec() {
+    if (!API.ok) return '';
+    const hechos = TRAMPAS.map(t => SIM[t[0]]).filter(Boolean);
+    const fren = hechos.filter(x => x.frenado);
+    const plata = fren.reduce((a, x) => a + (x.valor || 0), 0);
+    return `<section class="band soft" id="s-prueba"><div class="wrap">
+      <div class="sechead"><h2>Ponlo a prueba: intenta hacer trampa</h2><p class="muted">Cinco trampas conocidas en la entrega de ayudas. Cada botón corre el intento contra las reglas reales de Llegó, en un registro aparte con datos ficticios: no cambia la demo.</p></div>
+      <div class="simtop">
+        <button class="btn" data-act="sim" ${simBusy ? 'disabled' : ''}>${ico('shield', 18)} ${simBusy === 'todos' ? 'Corriendo…' : 'Correr los cinco intentos'}</button>
+        <ul class="simnum" aria-live="polite"><li><b>${hechos.length}</b> intentos</li><li><b>${fren.length}</b> frenados</li><li><b>${cop(plata)}</b> que no salieron</li></ul>
+      </div>
+      ${simError ? `<p class="muted small" role="alert">No se pudo correr el simulacro: ${esc(simError)}.</p>` : ''}
+      <ol class="sims">${TRAMPAS.map(([id, t, q], i) => { const x = SIM[id]; return `<li class="${x ? (x.frenado ? 'ok' : 'bad') : ''}">
+        <span class="simn" aria-hidden="true">${x ? ico(x.frenado ? 'check' : 'x', 18) : i + 1}</span>
+        <div><h3>${t}</h3><p class="muted">${q}</p>
+        ${x ? `<p class="simres"><b>${x.frenado ? 'Frenado.' : 'No se frenó.'}</b> ${esc(x.respuesta)}</p>${x.como ? `<p class="small muted">${esc(x.como)}</p>` : ''}` : ''}</div>
+        <button class="btn ghost sm" data-act="sim" data-id="${id}" ${simBusy ? 'disabled' : ''}>${simBusy === id ? 'Probando…' : x ? 'Repetir' : 'Intentar'}</button>
+      </li>`; }).join('')}</ol>
     </div></section>`;
   }
   // Bitácora del proceso sellada en Bitcoin (OpenTimestamps). Se verifica en el navegador.
@@ -486,7 +527,7 @@
     return `<ol class="cadena" tabindex="0" aria-label="${esc(label)}">${li}${sl}</ol>`;
   }
   const selloInfo = (s, ok) => !s ? { cls: 'pend', txt: 'Todavía sin sellar' } : !ok ? { cls: 'bad', txt: 'Ya no coincide' }
-    : s.estado === 'pendiente_bitcoin' ? { cls: 'pend', txt: 'En Bitcoin, confirmando' } : { cls: 'pend', txt: 'Guardado; se reintenta' };
+    : s.estado === 'pendiente_bitcoin' ? { cls: 'pend', txt: 'Enviado a Bitcoin, falta confirmar' } : { cls: 'pend', txt: 'Guardado; se reintenta' };
   const estadoBox = (ok, titulo, texto, grande = true) => `<div class="estado ${ok ? 'ok' : 'bad'}${grande ? '' : ' sm'}" role="${ok ? 'status' : 'alert'}">${ico(ok ? (grande ? 'shield' : 'check') : 'alert', grande ? 34 : 26)}<div><b>${titulo}</b><span>${texto}</span></div></div>`;
   function chainSec() {
     if (!API.ok) return '';
@@ -1614,8 +1655,22 @@
     const mine = S.deliveries.filter(x => x.apiId).slice(-1)[0];
     return mine ? `<button class="btn ghost sm" data-act="ttry" data-code="${esc(mine.code)}">Ir</button>` : `<button class="btn ghost sm" data-act="tejemplo">Ir</button>`;
   }
+  const pasoBtn = (s, cls, txt) => s[0] === 'verifica' && API.ok ? tourVerifica().replace('btn ghost sm', cls).replace('>Ir<', `>${txt}<`) : `<button class="${cls}" data-act="goto" data-v="${s[3]}">${txt}</button>`;
+  // Barra de entrada: la primera vez invita al recorrido; después muestra solo el paso que sigue.
+  function renderGuia(done) {
+    const g = $('#guia');
+    const sig = STEPS.find(s => !S.steps[s[0]]);
+    const modo = tourOpen || S.guia === 'off' ? '' : !S.guia ? (done ? '' : 'hola') : 'on';
+    g.hidden = !modo; document.body.classList.toggle('conguia', !!modo);
+    if (!modo) return;
+    if (modo === 'hola') g.innerHTML = `<div><b>¿Primera vez? Sigue un apoyo en 7 pasos</b><span>De la inscripción a la prueba pública. Los pasos se marcan solos mientras usas la demo.</span></div><div class="gbtn"><button class="btn sun sm" data-act="guiaon">Empezar</button><button class="linkbtn" data-act="guiaoff">Ahora no</button></div>`;
+    else if (!sig) g.innerHTML = `<div><b>Recorrido completo.</b><span>Seguiste un apoyo desde la inscripción hasta la prueba pública.</span></div><div class="gbtn"><button class="btn sun sm" data-act="jump" data-to="s-prueba">Ahora intenta hacer trampa</button><button class="linkbtn" data-act="guiaoff">Cerrar</button></div>`;
+    else { const n = STEPS.indexOf(sig) + 1; const aqui = sig[3] === view();
+      g.innerHTML = `<div class="gbar" role="progressbar" aria-valuemin="0" aria-valuemax="${STEPS.length}" aria-valuenow="${done}" aria-label="Avance del recorrido"><i style="width:${100 * done / STEPS.length}%"></i></div><div><b><small>Paso ${n} de ${STEPS.length}</small> ${sig[1]}</b><span>${sig[2]}${aqui ? '. Hazlo en esta pantalla.' : ''}</span></div><div class="gbtn">${aqui ? '' : pasoBtn(sig, 'btn sun sm', 'Ir al paso')}<button class="linkbtn" data-act="tour">Ver los 7</button><button class="x" data-act="guiaoff" aria-label="Cerrar el recorrido guiado">${ico('x', 18)}</button></div>`; }
+  }
   function renderTour() {
     const done = STEPS.filter(s => S.steps[s[0]]).length;
+    renderGuia(done);
     $('#tourn').textContent = `${done}/${STEPS.length}`;
     $('#tourbtn').setAttribute('aria-expanded', String(tourOpen));
     const t = $('#tour');
@@ -1742,6 +1797,9 @@
     ctab: el => { S.ctab = el.dataset.k; if (S.ctab !== 'analitica') anaError = null; save(); const y = scrollY; render(); const h = document.querySelector('#view > section'); scrollTo(0, Math.min(y, h ? h.offsetTop + h.offsetHeight - 70 : 0)); },
     jump: el => jumpTo(el.dataset.to),
     tejemplo: () => abrirEjemplo(),
+    sim: el => correrSim(el.dataset.id || ''),
+    guiaon: () => { S.guia = 'on'; tourOpen = false; save(); renderTour(); const p = STEPS.find(x => !S.steps[x[0]]); if (p && p[3] !== view()) go(p[3]); },
+    guiaoff: () => { S.guia = 'off'; save(); renderTour(); },
     ttry: el => { tourOpen = false; location.hash = 'apoyo/' + encodeURIComponent(el.dataset.code); },
     trkverify: () => trkVerify(),
     trkalter: () => trkDemo('alterar'),

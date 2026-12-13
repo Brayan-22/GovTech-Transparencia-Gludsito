@@ -84,7 +84,7 @@
   // El estado es un objeto plano que guarda quien llama; la redacción con IA se inyecta en
   // «responder(mensaje, contexto, historial)», y si falta o falla responden las reglas fijas.
   // ---------------------------------------------------------------------------------------------
-  const INTRO = `Te ayudo a pensar qué hacer con la plata del apoyo.\n\n${AVISO}\n\nLas respuestas las redacta una inteligencia artificial. No escribas tu cédula, tu nombre ni tus claves.`;
+  const INTRO = `Te ayudo a pensar qué hacer con la plata del apoyo.\n\n${AVISO}\n\nParte de las respuestas las redacta una inteligencia artificial, que puede equivocarse. No escribas tu cédula, tu nombre ni tus claves.`;
   const PREGUNTA = {
     monto: '¿Cuánta plata recibiste? Escríbelo como quieras: «800.000», «800 mil», «un millón». Si fue en mercancía o herramientas, escribe «mercancía».',
     uso: '¿Qué es lo más urgente para ti hoy?\n1 · Volver a surtir y vender\n2 · Pagar deudas\n3 · Gastos urgentes de la casa\n4 · No lo tengo claro',

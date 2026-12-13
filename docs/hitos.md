@@ -8,7 +8,7 @@ Para verificarlo todo:
 ```bash
 cd prototipo
 docker compose up -d --build     # abre http://localhost:8080
-cd back && npm test              # 70 pruebas automáticas
+cd back && npm test              # 117 pruebas automáticas (con OTS_DESACTIVADO=1 si hay internet)
 npm run eval                     # caso dorado oculto
 ```
 

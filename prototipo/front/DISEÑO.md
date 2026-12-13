@@ -86,6 +86,37 @@ Reglas:
 - **Movimiento**: mínimo; todo se apaga con `prefers-reduced-motion`. La animación del logo usa solo
   transform y opacidad; el giro del símbolo hacia el cursor no corre en táctil ni en equipos modestos.
 
+## Entrada y recorrido guiado
+
+- La primera visita muestra una barra fija abajo (`.guia`), no una ventana que tape el contenido: una
+  frase, «Empezar» y «Ahora no». Nunca bloquea la página ni pide datos.
+- En el recorrido la barra dice solo el paso que sigue («Paso 2 de 7»), con un botón que lleva a la
+  pantalla correcta. Los pasos se marcan solos al hacerlos; no hay «Siguiente» que avance sin hacer nada.
+- En celular la barra muestra solo el título y los botones (la frase de apoyo se oculta) y el botón
+  flotante del recorrido desaparece mientras la barra está visible.
+- Al terminar, la barra invita a «Ponlo a prueba».
+
+## Hacer y no hacer
+
+Sección con el formato de los `DESIGN.md` de VoltAgent/awesome-design-md (reglas cortas que un agente
+puede seguir). El contenido es de Llegó.
+
+**Hacer**
+
+- Una sola cifra grande por pantalla, con su meta al lado («61 % … Meta: 100 %»).
+- Jerarquía con cambio de superficie (`--bg`, `--okbg`, `--badbg`) y no con sombras.
+- El acento menta (`--sun`) solo para la acción principal y el avance; verde y rojo solo para estado.
+- Todo estado lleva ícono y palabra además del color («Frenado.», «No se frenó.»).
+- Junto a cada dato real de SECOP: la fuente y que una cifra no es una acusación.
+
+**No hacer**
+
+- No tapar el contenido con ventanas de bienvenida ni globos flotantes.
+- No mostrar huellas ni códigos largos fuera de «Ver detalles».
+- No usar mayúsculas con espaciado para rótulos; van en frase normal.
+- No añadir un segundo color de marca ni degradados decorativos.
+- No depender de la altura: todo debe leerse en 320 px de ancho y en pantallas bajas.
+
 ## Antes de dar por bueno un cambio
 
 1. Verlo a 360 px y en escritorio, en tema claro y oscuro.
