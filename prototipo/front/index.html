@@ -104,10 +104,10 @@ body[data-view]:not([data-view=inicio]) .top .out{color:var(--onm);border-color:
 body[data-view]:not([data-view=inicio]) .top .out:hover{color:var(--on);background:#ffffff1f}
 body[data-view]:not([data-view=inicio]) .links{display:none}
 .enter{background:var(--btn);color:#fff;border:0;border-radius:99px;padding:0 18px;min-height:44px;font-weight:700;cursor:pointer;display:inline-flex;align-items:center;gap:8px;flex:none}
-/* bajo 1840 px las secciones de la portada van en una fila propia que se desliza; en celular, al bajar, la fila del logo se va y esta queda fija */
+/* las secciones de la portada van siempre en una fila propia que se desliza: el contenido se limita a 1240 px y en una sola fila tapaban accesibilidad y «Elegir perfil». En celular, al bajar, la fila del logo se va y esta queda fija */
 @media(max-width:700px){body[data-view=inicio] .top{top:-54px}}
-@media(min-width:701px) and (max-width:1840px){html{scroll-padding-top:128px}}
-@media(max-width:1840px){body[data-view=inicio] .top{flex-wrap:wrap;row-gap:0;padding-bottom:2px}
+@media(min-width:701px){html{scroll-padding-top:128px}}
+@media all{body[data-view=inicio] .top{flex-wrap:wrap;row-gap:0;padding-bottom:2px}
 .links{order:9;flex:0 0 100%;overflow-x:auto;scrollbar-width:none;margin:-5px calc(-1*var(--gut));padding:5px var(--gut) 5px calc(var(--gut) - 12px);-webkit-mask:linear-gradient(90deg,#000 calc(100% - 40px),#0000);mask:linear-gradient(90deg,#000 calc(100% - 40px),#0000)}
 .links::-webkit-scrollbar{display:none}.links button:last-child{margin-right:28px}}
 .enarrow,.enter svg{display:none}
@@ -594,7 +594,7 @@ details.tech ul.acts{max-height:min(360px,50vh)}
 .geomap .leaflet-popup-content{font-size:15px;line-height:1.45;margin:12px 14px}
 .geomap .leaflet-bar a{width:40px;height:40px;line-height:40px;font-size:20px}
 /* pantallas bajas: el recorrido queda solo en su círculo (el texto sigue para lectores de pantalla) */
-@media(max-height:760px){.tourbtn{padding:0 6px;min-height:52px;gap:0}.tourbtn>span:last-child{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}}
+@media(max-height:760px),(max-width:1024px){.tourbtn{padding:0 6px;min-height:52px;gap:0}.tourbtn>span:last-child{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}}
 /* ícono de cada sección pública: orienta sin leer */
 .hico{display:grid;place-items:center;width:48px;height:48px;border-radius:50%;background:var(--sun);color:var(--onsun);margin:0 0 14px}
 .hamb{display:flex;gap:10px;align-items:flex-start;margin:-6px 0 20px;max-width:46ch;font-size:16px;line-height:1.45;color:var(--onm)}.hamb svg{flex:none;color:var(--sun);margin-top:2px}.hamb .linkbtn{color:var(--on)}
