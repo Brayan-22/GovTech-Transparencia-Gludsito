@@ -1,214 +1,249 @@
 # Guion del video de entrega · Llegó
 
-Track Transparencia (MinTIC) · GovTech Hackathon 2026 · máximo 2 minutos (meta: 115 s o menos).
+Track Transparencia (MinTIC) · GovTech Hackathon 2026 · la página del reto pide idealmente 1 a 1,5 min
+(máximo 2). Meta de este guion: **~92 s de voz, ~225 palabras**; máximo absoluto 120 s.
 
-**Estado:** borrador para aprobar. No generar audio hasta que el equipo lo apruebe.
+**Estado:** borrador para aprobar (fase 1). No se ha generado audio.
 
 ## Idea central
 
-El protagonista es el comerciante informal, no la tecnología. El video responde, en este orden, lo
-que mira el jurado:
+El protagonista es **Rosa**, una vendedora de arepas de Pereira (nombre y datos ficticios), no la
+tecnología. Su recorrido es el hilo del Pitch: se inscribe, la entrega queda confirmada, consulta su
+estado (ESTADO), usa la guía de la plata (PLATA) y se ve reflejada en el tablero público.
 
-| Criterio (rúbrica del reto, `docs/reto-transparencia.md`) | Peso | Dónde se responde |
-|---|---|---|
-| Impacto público: un apoyo se sigue de principio a fin y el comerciante sabe en qué va | 30 % | Escenas 1, 2, 4 y 5 (quién recibió qué, a quién no le ha llegado) |
-| Solución técnica: cruce de las tres ciudades, duplicidades, solo agregados, datos abiertos | 25 % | Escenas 5, 6 y 7 (consulta sí o no, duplicado detenido, alertas, tablero sin nombres) y la cifra de SECOP de la escena 1 |
-| Innovación: llegar al informal por canales que ya usa y abrir la información | 20 % | Escenas 4 y 7 (inscripción por chat, bitácora que cualquiera verifica) |
-| Viabilidad: gama baja, pocas habilidades digitales, sin datos personales reales | 15 % | Escenas 4 y 8 (el celular que ya tiene, datos del Estado, cualquier emergencia) |
-| Pitch: la historia de un comerciante | 10 % | Escenas 4 a 7 (se registra, recibe, confirma y se ve en el tablero) |
+| Criterio (rúbrica oficial, `docs/reto-transparencia.md`) | Peso | Qué mira el jurado (texto de la rúbrica) | Dónde se responde |
+|---|---|---|---|
+| Impacto público | 30 % | «Un apoyo se puede seguir de principio a fin y un comerciante informal, hoy por fuera de los registros, queda identificado y sabe en qué va su solicitud» | Esc. 1 (problema), 3 (queda identificada), 4 (entrega confirmada), 5 (ESTADO: sabe en qué va) |
+| Solución técnica | 25 % | «Cruza fuentes de las tres ciudades, detecta duplicidades y publica solo información agregada o anonimizada. Usa datos abiertos de datos.gov.co y cifras del DANE» | Esc. 2 (registro único), 4 (duplicado detenido), 6 (alertas, tablero agregado, sello), 7 (datos.gov.co y DANE); rótulo SECOP en esc. 1 |
+| Innovación | 20 % | «Llegar al informal por canales que ya usa, como WhatsApp, y abrir la información a la ciudadanía» | Esc. 3 (WhatsApp y SMS reales), 5 (guía PLATA con IA por chat), 6 (tablero y bitácora verificable por cualquiera) |
+| Viabilidad | 15 % | «Funciona en celulares de gama baja y con conectividad limitada, es fácil para personas con pocas habilidades digitales y no usa ningún dato personal real» | Esc. 3 (SMS sin internet), 7 (celular que ya tienen, sin instalar), rótulos «datos ficticios» |
+| Pitch | 10 % | «Cuenta la historia de un comerciante: se registra, recibe el apoyo, consulta su estado, y la ciudadanía lo ve reflejado en el tablero público» | Esc. 3 a 6, con Rosa como hilo |
 
-Pendiente al revisar el video: la escena 4 dice «por WhatsApp», que en `master` es una simulación
-en la página; el canal que usa la API es el SMS.
+## Voz
 
-Voz: la de una compañera del equipo (grabada por ella o con su clon de ElevenLabs; ver «Grabación
-de la voz»), español de Colombia, trato de «usted», sereno y cercano. Conteo aproximado: 250
-palabras, unos 100 s de voz. La duración real de cada escena sale del `.mp3` medido con `ffprobe`.
+Locución con ElevenLabs, `voice_id` **`aaHazWoK3mKbTTLZFgIE`** (indicado por el usuario). Español de
+Colombia, sereno y cercano, trato de «usted» con quien mira. Un `.mp3` por escena
+(`scene_01.mp3` a `scene_08.mp3`).
+
+Propuesta (no aplicada): modelo `eleven_flash_v2_5` para iterar y, si el usuario lo pide, un modelo de
+mayor calidad solo para la versión final; estabilidad media-alta (~0,5-0,6) para un tono parejo. Se
+confirma al aprobar la tanda; el costo es de unos 1.200 caracteres por pasada completa.
+Pronunciación: la URL se escribe en el texto de voz como «doble ve, doble ve, doble ve, punto, llegó,
+punto, com» (o se omite de la voz y queda solo en pantalla; decidir al probar).
 
 ## Escenas
 
-### 1. El problema · ~16 s
+Conteo de palabras con `wc -w` sobre el texto de voz; segundos a ~2,45 palabras/s. La duración real
+sale del `.mp3` medido con `ffprobe`.
+
+### 1. El problema y la pregunta · 33 palabras · ~13,5 s
 
 **Voz:**
-> Después del sismo, la ayuda empezó a llegar: de las alcaldías, del Gobierno nacional, de empresas
-> y donantes. Pero cada ciudad lleva su propia lista, y nadie las cruza. Unos comerciantes reciben
-> dos veces. Otros, nada.
+> Después del sismo, la ayuda empezó a llegar a Manizales, Pereira y Cali. Pero cada ciudad lleva su
+> lista y nadie las cruza: unos reciben dos veces, otros nada. ¿A quién le llegó?
 
-**Se ve:** tres listas (Manizales, Pereira, Cali) que caen en paralelo sin tocarse; las flechas de
-ayuda llegan a algunos puntos dos veces y otros quedan grises. Al final, rótulo pequeño: «566
-contratos de urgencia en las tres ciudades desde el sismo · Fuente: SECOP II, datos.gov.co,
-consultado el 12-dic-2026».
+**Se ve:** tres listas (Manizales, Pereira, Cali) que caen en paralelo sin tocarse; flechas de ayuda
+que llegan dos veces a algunos puntos y dejan otros en gris. Rótulo pequeño sin voz: «566 contratos de
+urgencia manifiesta en Cali, Pereira y Manizales desde el 10-ago-2026 · $260,7 mil millones · Fuente:
+SECOP II, datos.gov.co, consultado el 12-dic-2026» (`docs/hitos.md`). En la última frase, pantalla
+limpia con «Llego» sin tilde: **la tilde llega con «llegó»** (ver «Animación del logo», momento A).
 
-**Material:** animación (Remotion). La cifra viene de `docs/hitos.md`.
+**Material:** animación Remotion.
 
-### 2. La pregunta · ~5 s
-
-**Voz:**
-> Hoy nadie puede responder una pregunta sencilla: ¿a quién le llegó?
-
-**Se ve:** la pregunta en grande sobre fondo limpio; la palabra «llegó» se resalta.
-
-**Material:** texto animado.
-
-### 3. La solución · ~11 s
+### 2. La solución · 25 palabras · ~10 s
 
 **Voz:**
-> Llegó es un registro único para las tres ciudades. Antes de entregar, cualquier entidad verifica.
-> Y la ayuda solo cuenta cuando el comerciante confirma que le llegó.
+> Llegó es un registro único de las tres ciudades. Se verifica antes de entregar, y la ayuda cuenta
+> cuando el comerciante confirma que le llegó.
 
-**Se ve:** el logo de Llegó con la animación de la pantalla de login: se escribe «Llego» y la tilde
-cae sobre la «o» justo cuando la voz dice «le llegó». Luego los tres pasos en íconos: verificar,
-entregar, confirmar.
+**Se ve:** el logo ya completo se reduce a una esquina; tres pasos en íconos: verificar, entregar,
+confirmar. Un mapa mínimo con las tres ciudades unidas en un solo registro.
 
-**Material:** `public/assets/login-logo.mp4`, texto animado.
+**Material:** animación Remotion (`Marca.tsx` ya compuesta).
 
-### 4. El comerciante se inscribe · ~11 s
-
-**Voz:**
-> Una vendedora de Pereira se inscribe por WhatsApp, desde el celular que ya tiene, sin instalar
-> nada. Un funcionario valida su cédula con la Registraduría.
-
-**Se ve:** mockup de celular con el simulador de WhatsApp: «escribiendo…», mensajes de inscripción;
-luego un corte corto a la vista de funcionarios con la cédula «vigente».
-
-**Material:** `public/assets/whatsapp-inscripcion.mp4`, `public/assets/funcionario-verifica.mp4`.
-
-### 5. Entrega con código LLEGÓ · ~15 s
+### 3. Rosa se inscribe · 34 palabras · ~14 s
 
 **Voz:**
-> Cuando una fundación va a entregarle un apoyo, consulta su cédula. El sistema solo responde sí o
-> no: ¿ya tiene este apoyo? Al recibirlo, ella dicta su código LLEGÓ, y la entrega queda confirmada.
+> Rosa vende arepas en Pereira. Escribe HOLA por WhatsApp y el chat le pregunta una cosa a la vez.
+> Y donde hay poca señal o no hay internet, también puede inscribirse por mensaje de texto.
 
-**Se ve:** vista «Fuente de apoyo» en el celular: consulta → respuesta «no tiene este apoyo» →
-registrar entrega → teclado con el código de 4 dígitos → «Confirmada». Resaltar el «sí o no».
+**Se ve:** mockup de celular con el chat real de WhatsApp (+57 311 5950596): HOLA → aviso de prototipo
+y autorización (Ley 1581, «1. Sí, autorizo») → cédula → nombre → ciudad (1 Manizales, 2 Pereira,
+3 Cali) → qué vende → qué le pasó → «✅ Listo, Rosa… seguimiento LG-XXXX» y el menú numerado. Corte a
+un celular básico con SMS (+57 304 673 7700) y el mismo registro en 3 mensajes, con el rótulo
+«SMS: para zonas con poca señal o sin internet». Datos ficticios en pantalla.
 
-**Material:** `public/assets/fuente-entrega.mp4`.
+**Material:** captura nueva del chat real de WhatsApp; captura del SMS; `public/assets/whatsapp-inscripcion.mp4`
+solo como respaldo (era un simulador).
 
-### 6. Duplicado detenido · ~7 s
-
-**Voz:**
-> Si otra entidad intenta entregarle lo mismo, Llegó lo detiene antes de que pase.
-
-**Se ve:** otra fuente consulta la misma cédula → aviso «ya tiene un apoyo de este tipo». Un sello
-rojo discreto: «Duplicado evitado».
-
-**Material:** `public/assets/duplicado.mp4`.
-
-### 7. Funcionarios y ciudadanía · ~20 s
+### 4. Duplicado detenido y entrega confirmada · 33 palabras · ~13,5 s
 
 **Voz:**
-> Los funcionarios ven a quién no le ha llegado nada, comuna por comuna, y las alertas: una cédula de
-> una persona fallecida, o una fuente con entregas que nadie confirma. La ciudadanía ve todo en
-> cifras, sin un solo nombre. Y nadie puede cambiar ni borrar una entrega a escondidas: cada paso
-> queda guardado con un sello que delata cualquier cambio.
+> Antes de entregarle un apoyo, la entidad consulta: sí o no, ¿ya lo tiene? Si otra intenta
+> repetirlo, Llegó lo detiene. Rosa dicta su código de cuatro dígitos y la entrega queda confirmada.
 
-**Se ve:** tres planos cortos:
-1. Vista de funcionarios: lista «sin apoyo» y pestaña de anomalías (caso de la cédula fallecida y de
-   la fundación con 0 % confirmado).
-2. Portada pública: tablero agregado por ciudad y fuente.
-3. Bitácora: botón «simular que alguien cambia una entrega vieja» → la cadena se rompe en ese acto
-   y aparece el aviso. Rótulo pequeño abajo, para el jurado técnico: «Cada paso se encadena y se
-   sella en la red de Bitcoin (OpenTimestamps)». La voz no dice «blockchain» ni «Bitcoin».
+**Se ve:** vista «Fuente de apoyo»: consulta de cédula → respuesta solo «sí / no»; luego otra fuente
+consulta lo mismo → aviso de duplicado («Duplicado evitado»); en el chat llega el código de 4 dígitos,
+Rosa lo dicta y aparece «Confirmada».
 
-**Material:** `public/assets/funcionario-sin-apoyo.mp4`, `public/assets/anomalias.mp4`,
-`public/assets/tablero-publico.mp4`, `public/assets/bitacora-alterada.mp4`.
+**Material:** `public/assets/fuente-entrega.mp4`, `public/assets/duplicado.mp4`; captura del mensaje
+de código en el chat.
 
-### 8. Viabilidad e impacto · ~17 s
+### 5. ESTADO y PLATA · 33 palabras · ~13,5 s
 
 **Voz:**
-> Llegó no reemplaza los sistemas de las entidades: se conecta con datos que el Estado ya tiene, como
-> la Registraduría, el SECOP y el DANE. No publica datos personales y sirve para cualquier
-> emergencia, no solo para este sismo.
+> Con ESTADO, Rosa ve en qué va su apoyo. Con PLATA, recibe una guía: las cifras salen de reglas fijas
+> y la inteligencia artificial solo las explica. Es una guía, no una asesoría.
 
-**Se ve:** diagrama simple: Registraduría, SECOP II y DANE entrando a Llegó; a la salida, «solo
-cifras agregadas». Luego la pestaña «Programas» con el sismo y otra emergencia de ejemplo.
+**Se ve:** chat de WhatsApp: «ESTADO» → «Apoyos: 1. Confirmados: 1…»; luego «PLATA» → reparto de
+ejemplo (mercancía, colchón, deudas, casa) con el aviso «es una guía, no una asesoría». Rótulo breve:
+«Reglas fijas calculan; la IA explica; si la IA falla, responden las reglas».
 
-**Material:** animación y `public/assets/programas.mp4`.
+**Material:** capturas nuevas del chat real (ESTADO y PLATA) y de la guía en la web.
 
-### 9. Cierre · ~8 s
+### 6. Funcionarios, tablero y sello · 29 palabras · ~12 s
 
 **Voz:**
-> Llegó. Para que la ayuda llegue una sola vez, y a quien le toca.
+> Los funcionarios ven dónde falta que llegue, y las alertas. La ciudadanía ve el tablero, solo
+> cifras, y ahí queda contada Rosa. Cada acto queda sellado: cualquiera lo verifica.
 
-**Se ve:** logo de Llegó, enlace desplegado grande y legible, nombre del equipo, «GovTech Hackathon
-2026 · Track Transparencia · MinTIC». Sostener 2 s sin voz al final.
+**Se ve:** cuatro planos cortos: (1) geovisor por sectores, círculos agregados, nunca personas
+(«ubicación aproximada»); (2) pestaña Anomalías con alertas; (3) tablero público por ciudad y fuente,
+con el conteo de Rosa sumándose; (4) bitácora: «Verificar en mi navegador» y, de ser claro, la cadena
+rota al simular un cambio. Rótulo: «Cada acto se encadena por hash y se sella con OpenTimestamps
+(Bitcoin)». La voz no dice «blockchain».
 
-**Material:** logo (SVG de `prototipo/front/index.html`), enlace y nombre del equipo (ver
-pendientes).
+**Material:** `public/assets/funcionario-sin-apoyo.mp4`, `anomalias.mp4`, `tablero-publico.mp4`,
+`bitacora-alterada.mp4`; captura nueva del geovisor.
+
+### 7. Viabilidad · 22 palabras · ~9 s
+
+**Voz:**
+> Funciona en el celular que ya tienen, por chat, sin instalar nada. Usa datos abiertos de
+> datos.gov.co y cifras del DANE.
+
+**Se ve:** celular de gama baja con el chat; ícono del panel de accesibilidad (lectura en voz alta);
+rótulos de fuente: SECOP II (datos.gov.co) y DANE (GEIH, jul-sep 2026: informalidad Cali A.M. 44,5 %,
+Pereira A.M. 38,4 %, Manizales A.M. 33,9 %, `docs/hitos.md`). Pestaña Programas: «sirve para cualquier
+emergencia» (sin voz).
+
+**Material:** captura nueva del panel de accesibilidad; `public/assets/programas.mp4`.
+
+### 8. Cierre · 16 palabras · ~7 s
+
+**Voz:**
+> Llegó: para que la ayuda llegue una vez, y a quien le toca. Pruébelo en www.llegó.com.
+
+**Se ve:** logo con la tilde llegando de nuevo (momento B); debajo, grande: **www.llegó.com**, y los
+dos números: **WhatsApp +57 311 5950596** y **SMS +57 304 673 7700**. «GovTech Hackathon 2026 · Track
+Transparencia · MinTIC · Prototipo con datos ficticios». Sostener 2 s sin voz.
+
+**Material:** animación Remotion; nombre del equipo (pendiente).
 
 ## Tiempos
 
-| Escena | Voz estimada |
+| Escena | Palabras | Voz estimada |
+|---|---|---|
+| 1. Problema y pregunta | 33 | 13,5 s |
+| 2. Solución | 25 | 10 s |
+| 3. Rosa se inscribe | 34 | 14 s |
+| 4. Duplicado y entrega | 33 | 13,5 s |
+| 5. ESTADO y PLATA | 33 | 13,5 s |
+| 6. Funcionarios, tablero, sello | 29 | 12 s |
+| 7. Viabilidad | 22 | 9 s |
+| 8. Cierre | 16 | 7 s |
+| **Total** | **225** | **~92,5 s de voz** (+ ~2 s de cierre y pausas: ~95 s en pantalla; si pasa de 100 s, recortar la escena 6 o 7) |
+
+## Animación del logo: «la tilde que llega»
+
+Metáfora del producto: la ayuda llegó. Se construye vectorial en Remotion a partir de
+`video/src/entrega/Marca.tsx`; el `login-logo.mp4` solo sirve de referencia de ritmo. Referencia real
+en la página (`prototipo/front/index.html`, línea ~69): la tilde cae 0,9 em con giro de -8° en 0,62 s
+con curva `cubic-bezier(.34,1.56,.64,1)` (rebote), tras 0,95 s de espera; la «o» se aplasta un poco al
+recibirla (`lm-hit`) y la tilde destella.
+
+**Momentos**
+- **A. Escena 1, final** (pregunta «¿A quién le llegó?»): pantalla limpia con la palabra «Llego» sin
+  tilde. La tilde aterriza en la sílaba «gó» de «llegó» de la voz (ver sincronía).
+- **B. Escena 8, cierre**: el logo aparece con «Llego», la tilde llega sobre «Llegó:» (primera palabra
+  de la voz), y luego sube el link. Es el mismo gesto, ahora como respuesta («¿a quién le llegó? A
+  quien le toca»).
+- En la escena 2 el logo ya aparece completo (sin repetir la animación).
+
+**Construcción (`LogoTilde.tsx`, nuevo componente a partir de `Marca.tsx`)**
+- Palabra: «Lleg**o**» con la «o» sin tilde (usar «Llego» con `fontFamily: DISP`, peso 900,
+  `letterSpacing: -0.035em`, `skewX(-9deg)`), isotipo a la izquierda como en `Marca`.
+- Tilde: elemento aparte (SVG con un trazo corto inclinado, o el carácter «´» tomado de la misma
+  fuente), posicionado con `position: absolute` sobre la «o» dentro de un `span` `inline-block`
+  de esa letra, heredando el `skewX(-9deg)`. **El offset (left/top) hay que ajustarlo contra el render
+  real con `remotion still`**, porque la tilde debe quedar donde va la de «ó» en Archivo 900 con ese
+  sesgo (en la página: `left: .1em; top: -.02em; width/height: .42em`; punto de partida).
+- Color: la tilde en `C.resalte` (`#52e0b4`) mientras viaja y destella; al asentarse pasa a
+  `C.profundo` (`#064b4b`) en ~8 frames, igual que la palabra, para que el logo final quede en la
+  marca. Si `C.resalte` contrasta poco sobre `C.fondo`, dejarla en `C.acento` (`#006e66`) con el
+  destello en `C.resalte`.
+- Isotipo: aparece primero con escala 0,7 → 1 en 8 frames (como `lm-sym`) y la palabra letra por letra
+  (retraso de 2 frames por letra, subida de 0,28 em).
+
+**Trayectoria y tiempos (30 fps)**
+- Entrada: arriba y ligeramente a la derecha de la «o» (≈ +0,9 em en Y, +0,25 em en X), rotación -8°,
+  opacidad 0.
+- Vuelo: 18 frames (0,6 s) con `spring({ damping: 9, stiffness: 140, mass: 0.8 })` (rebota una vez y se
+  asienta), o `Easing.bezier(.34, 1.56, .64, 1)` si se prefiere interpolar.
+- Golpe: en el frame de contacto, la «o» se aplasta `scale(1.06, 0.94)` y vuelve en 8 frames; la
+  tilde da un rebote de ~0,05 em.
+- Destello: halo `drop-shadow(0 0 0.12em C.resalte)` que baja a 0 en 15 frames; opcional, 6 destellos
+  de 2 px alrededor de la «o» (partículas muy discretas, tono sobrio).
+- Duración total del gesto: ~45 frames (1,5 s) desde la primera letra hasta el reposo.
+
+**Sincronía con la voz**
+- A: la tilde aterriza (frame de contacto) en el inicio de «gó» de «llegó» en «¿A quién le llegó?».
+  Medir el instante con el `.mp3` real (`ffprobe` y revisión del tramo, o transcribir con tiempos) y
+  poner `inicioVuelo = contacto - 12 frames` (el spring llega al primer contacto hacia el frame 12
+  del vuelo). Ajustar a ±3 frames con la voz final.
+- B: contacto en la primera sílaba acentuada de «Llegó:» (primera palabra de la escena 8).
+
+**Sonido (opcional, no generar ahora):** un efecto corto (~0,3 s) de contacto suave, tipo «tic» de
+sello o madera, en el frame de contacto, a 35 % de volumen; una sola vez en A y otra en B (máx. 2
+efectos, regla del `video-director`). Se encarga solo con autorización de créditos.
+
+## Material nuevo que debe grabar el equipo
+
+Grabaciones de pantalla del despliegue (https://www.llegó.com) en ancho de celular (~390 px), con
+datos ficticios, de 5 a 15 s cada una, guardadas en `video/public/assets/`.
+
+| Archivo sugerido | Qué grabar |
 |---|---|
-| 1. El problema | 16 s |
-| 2. La pregunta | 5 s |
-| 3. La solución | 11 s |
-| 4. Inscripción | 11 s |
-| 5. Entrega con código | 15 s |
-| 6. Duplicado | 7 s |
-| 7. Funcionarios y ciudadanía | 20 s |
-| 8. Viabilidad e impacto | 17 s |
-| 9. Cierre | 8 s |
-| **Total** | **~110 s** (más pausas y transiciones; si pasa de 115 s, recortar la escena 7 o la 8) |
+| `wa-inscripcion-real.mp4` | Chat real de WhatsApp (+57 311 5950596): HOLA, datos de ejemplo, qué vende, «Listo. Seguimiento LG-XXXX» |
+| `sms-inscripcion.png` | Captura del SMS (+57 304 673 7700) con el primer mensaje y el seguimiento |
+| `wa-codigo-estado.mp4` | Llega el código de 4 dígitos, se confirma y se escribe ESTADO |
+| `wa-plata.mp4` | Chat real con PLATA: monto de ejemplo, reparto y aviso «guía, no asesoría» |
+| `guia-plata-web.png` | La guía de la plata en la página |
+| `geovisor.mp4` | Geovisor con la capa «Siguen esperando», solo círculos por sector |
+| `bitacora-verificar.mp4` | Bitácora: «Verificar en mi navegador» y el sello |
+| `accesibilidad.mp4` | Panel de accesibilidad: letra grande, contraste, lectura en voz alta |
 
-## Material que debe grabar el equipo
-
-Grabaciones de pantalla del prototipo desplegado, en ancho de celular (unos 390 px), con datos
-ficticios, sin el puntero sobre datos y de 5 a 15 s cada una. Guardarlas en `video/public/assets/`.
-
-| Archivo | Qué grabar |
-|---|---|
-| `login-logo.mp4` | Pantalla de login: la animación «la tilde llega» completa (clic en el logo la repite) |
-| `whatsapp-inscripcion.mp4` | Vista comerciante: escribir «hola» y seguir la inscripción |
-| `funcionario-verifica.mp4` | Vista funcionarios: verificación de la cédula (vigente) |
-| `fuente-entrega.mp4` | Vista fuente de apoyo: consultar, entregar y confirmar con el código |
-| `duplicado.mp4` | Otra fuente consulta la misma cédula y sale el aviso de duplicado |
-| `funcionario-sin-apoyo.mp4` | Lista de quienes siguen sin apoyo |
-| `anomalias.mp4` | Pestaña Anomalías con el caso dorado |
-| `tablero-publico.mp4` | Portada pública: tablero por ciudad y fuente |
-| `bitacora-alterada.mp4` | «Simular que alguien cambia una entrega vieja» y la cadena rota |
-| `programas.mp4` | Pestaña Programas con el sismo y otra emergencia |
+Se reutilizan: `fuente-entrega.mp4`, `duplicado.mp4`, `funcionario-sin-apoyo.mp4`, `anomalias.mp4`,
+`tablero-publico.mp4`, `bitacora-alterada.mp4`, `programas.mp4`. Se descarta `login-logo.mp4` como
+material final (la animación se rehace en Remotion).
 
 ## Reglas que cumple este guion
 
-- Sin nombres, cédulas, teléfonos ni direcciones reales: la vendedora no tiene nombre y todo lo que
-  sale en pantalla es del prototipo, con datos ficticios.
-- La única cifra (566 contratos de urgencia) viene de `docs/hitos.md`, con su fuente en pantalla.
-- No se prometen resultados: no hay cifras de impacto porque el equipo no tiene datos que las
-  sostengan.
+- Sin datos personales reales: Rosa es un personaje ficticio; cédula, nombre y teléfonos de ejemplo,
+  claramente ficticios, en las capturas. Solo se muestran los números de la línea de Llegó.
+- Cifras solo de `docs/hitos.md`, con fuente en pantalla (SECOP II y DANE). No hay cifras de impacto.
+- La IA no decide montos ni es asesoría: las reglas fijas (`finanzas.js`) calculan, la IA (`asesor.js`)
+  explica, y siempre sale el aviso.
+- El geovisor se muestra como agregado por sector, con ubicación aproximada.
 
-## Grabación de la voz
+## Pendientes y dudas
 
-La narración es la voz de una compañera del equipo, con su autorización. Hay dos caminos; los dos
-terminan en `video/public/audio/scene_01.mp3` a `scene_09.mp3`, y el resto de la producción no cambia.
-
-**A. Ella lee el guion (recomendado si puede grabar esta noche o mañana temprano).** Suena más
-natural, no gasta créditos y no depende de que el clon se parezca.
-
-- Un archivo por escena, con el número de la escena en el nombre (`scene_01.mp3`, ...). Solo el
-  texto de **Voz** de cada escena, sin leer los títulos.
-- Medio segundo de silencio al inicio y al final de cada archivo; si se equivoca, repetir la frase
-  completa y seguir (después se recorta).
-- Las condiciones de grabación son las de `video/clon-de-voz.md` (cuarto sin eco, misma distancia al
-  micrófono, sin filtros, WAV o MP3 de buena calidad).
-- Ritmo sereno pero ágil: el total debe quedar cerca de 100 s. Si se pasa, se recorta texto, no se
-  acelera la voz más de 1,1x.
-
-**B. Clon de su voz en ElevenLabs (si no va a estar disponible para regrabar).** Permite cambiar el
-texto sin volver a llamarla. Seguir `video/clon-de-voz.md`: ella graba la muestra de 1 a 2 minutos,
-se crea el clon en la web de ElevenLabs y luego el `video-director` genera las 9 escenas con esa voz
-(gasta créditos; se autoriza por tanda).
-
-En los dos casos: las grabaciones de voz son datos personales de quien las presta. La muestra para el
-clon no se sube al repo público, y ella puede pedir que se borre el clon al terminar el hackathon.
-
-## Pendientes antes de producir
-
-1. **Nombre del equipo** para el cierre.
-2. **Enlace desplegado** definitivo (`llegó.com` o el de CloudFront).
-3. **Voz**: camino A (ella lee) o B (clon). Con A, el equipo deja los 9 `.mp3` en
-   `video/public/audio/`; con B, falta el nombre del clon en ElevenLabs.
-4. **Estilo visual**: `video/CLAUDE.md` pide fondo claro institucional, pero la marca de Llegó es
-   verde azulado oscuro. Decidir si el video usa la paleta de Llegó (y grabar el prototipo en el
-   mismo tema) o la paleta clara de la prueba.
-5. **Audio autorizado** para la fase 2: solo si se elige el clon (9 escenas, modelo económico para
-   iterar).
+1. **Nombre del equipo** para el cierre (sin confirmar).
+2. **Pronunciación y uso de la URL** en la voz (ver «Voz»).
+3. **Verificación pendiente en producción** antes de grabar: que el WhatsApp real responda ESTADO,
+   PLATA y el código (según `CLAUDE.md` raíz, falta la prueba de punta a punta y los secretos del
+   despliegue); si no, grabar con lo que sí funcione y ajustar la escena 5.
+4. **Sello de Bitcoin**: `docs/hitos.md` dice que el primer sello quedó «pendiente en Bitcoin»; el
+   rótulo dice «se sella con OpenTimestamps» sin afirmar confirmación en bloque.
+5. **Estilo visual**: paleta clara de Llegó (`tema.ts`) con el mockup de celular; confirmar.
+6. **Autorización de créditos** para la fase 2: 8 escenas, modelo propuesto arriba.
