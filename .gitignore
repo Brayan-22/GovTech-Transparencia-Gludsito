@@ -30,14 +30,17 @@ video/out/
 *.tfvars.json
 !*.tfvars.example
 *.tfplan
+tfplan
 crash.log
 crash.*.log
 
 # Voz de la narración: grabaciones de una persona del equipo, no van al repo público
 video/*.ogg
+video/*.mpeg
 video/public/audio/narracion/
 
 # Documentos internos del equipo: viven solo en local, no en el repo público.
 docs/plan-para-ganar.md
 docs/guia-jurado.md
+docs/plan-sms-pana.md
 Flujo de llegó.com (export).md

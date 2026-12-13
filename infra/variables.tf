@@ -108,10 +108,77 @@ variable "ssm_secrets" {
   validation {
     condition = alltrue([
       for s in var.ssm_secrets :
-      contains(["FUNCIONARIOS_TOKEN", "CROMA_API_KEY", "CLICKHOUSE_URL", "CLICKHOUSE_PASSWORD", "CLICKHOUSE_SALT", "LLEGO_USUARIOS"], s)
+      contains(["FUNCIONARIOS_TOKEN", "CROMA_API_KEY", "CLICKHOUSE_URL", "CLICKHOUSE_PASSWORD", "CLICKHOUSE_SALT", "LLEGO_USUARIOS", "LLEGO_CODIGOS_SECRETO", "SMS_SECRET", "SMS_API_TOKEN"], s)
     ])
-    error_message = "Valores permitidos: FUNCIONARIOS_TOKEN, CROMA_API_KEY, CLICKHOUSE_URL, CLICKHOUSE_PASSWORD, CLICKHOUSE_SALT, LLEGO_USUARIOS."
+    error_message = "Valores permitidos: FUNCIONARIOS_TOKEN, CROMA_API_KEY, CLICKHOUSE_URL, CLICKHOUSE_PASSWORD, CLICKHOUSE_SALT, LLEGO_USUARIOS, LLEGO_CODIGOS_SECRETO, SMS_SECRET, SMS_API_TOKEN."
   }
+}
+
+# ---------- Canal SMS ----------
+
+variable "sms_provider" {
+  description = "Proveedor del canal SMS (SMS_PROVIDER): simulado, infinireach o capcom6. Con «simulado» no sale ningún mensaje ni se gasta cuota. Los secretos SMS_SECRET y SMS_API_TOKEN van en ssm_secrets."
+  type        = string
+  default     = "simulado"
+
+  validation {
+    condition     = contains(["simulado", "infinireach", "capcom6"], var.sms_provider)
+    error_message = "Usa simulado, infinireach o capcom6."
+  }
+}
+
+variable "sms_send_url" {
+  description = "URL de envío del proveedor (SMS_SEND_URL), por ejemplo https://api.infinireach.io/api/v1/messages. Vacío: no se define la variable."
+  type        = string
+  default     = ""
+}
+
+variable "sms_send_auth_header" {
+  description = "Cabecera donde va el token del proveedor (SMS_SEND_AUTH_HEADER)."
+  type        = string
+  default     = "Authorization"
+}
+
+variable "sms_send_auth_prefix" {
+  description = "Prefijo del token en esa cabecera (SMS_SEND_AUTH_PREFIX)."
+  type        = string
+  default     = "Bearer"
+}
+
+variable "sms_send_body" {
+  description = "Plantilla JSON del envío con {to} y {text} (SMS_SEND_BODY). Vacío: no se define y la API usa la del proveedor."
+  type        = string
+  default     = ""
+}
+
+variable "sms_budget_max" {
+  description = "Tope global de SMS salientes (SMS_BUDGET_MAX); el plan de prueba permite 100."
+  type        = number
+  default     = 85
+}
+
+variable "sms_budget_used" {
+  description = "SMS salientes ya gastados al arrancar (SMS_BUDGET_USED). El archivo de cuota vive en el disco efímero de Fargate y se pierde en cada despliegue: antes de redesplegar sube este valor a los SMS ya gastados."
+  type        = number
+  default     = 0
+}
+
+variable "sms_budget_file" {
+  description = "Ruta del archivo de cuota de SMS (SMS_BUDGET_FILE), relativa a la app. Disco efímero: se pierde al redesplegar."
+  type        = string
+  default     = "data/sms-budget.json"
+}
+
+variable "sms_max_per_number" {
+  description = "Máximo de SMS salientes por número (SMS_MAX_PER_NUMBER)."
+  type        = number
+  default     = 12
+}
+
+variable "sms_debug_payload" {
+  description = "Registra en los logs el cuerpo de los webhooks entrantes (SMS_DEBUG_PAYLOAD=1). Solo para depurar: puede incluir números de teléfono."
+  type        = bool
+  default     = false
 }
 
 variable "log_retention_days" {

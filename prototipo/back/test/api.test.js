@@ -2,6 +2,7 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert');
+process.env.OTS_DESACTIVADO = '1'; // las pruebas no dependen de la red (OpenTimestamps)
 const { server } = require('../src/server.js');
 const S = require('../src/store.js');
 

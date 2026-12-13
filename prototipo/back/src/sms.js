@@ -130,6 +130,18 @@ const CUERPO_DEFECTO = {
   infinireach: '{"to":"{to}","text":"{text}"}',
   capcom6: '{"message":"{text}","phoneNumbers":["{to}"]}',
 };
+// Forma canónica de un teléfono: E.164 colombiano (+57XXXXXXXXXX). Es la única identidad de un número
+// (hash de sesión, topes, bajas, dedup, dueños, cifrado y «to» del proveedor). Devuelve '' si no es válido.
+// 10 dígitos con 3 al inicio = celular nacional; 12 con 57 al inicio = con indicativo; si venía con «+»
+// se acepta cualquier E.164 de 8-15 dígitos (número extranjero). Lo demás (fijos, cortos, ids) se rechaza.
+function e164(numero) {
+  const raw = String(numero == null ? '' : numero).trim();
+  const d = raw.replace(/\D/g, '');
+  if (/^3\d{9}$/.test(d)) return '+57' + d;
+  if (/^57\d{10}$/.test(d)) return '+' + d;
+  if (raw.startsWith('+') && d.length >= 8 && d.length <= 15) return '+' + d;
+  return '';
+}
 const jsonEsc = s => JSON.stringify(String(s)).slice(1, -1);
 
 // Webhook de Kapso (v2): un mensaje suelto o un lote { batch: true, data: [...] }.
@@ -166,7 +178,7 @@ function createSms({ store: st, env, fetchImpl } = {}) {
   let waUsados = 0;
 
   const hmacClave = clave => crypto.createHmac('sha256', cfg.secreto).update(clave).digest('hex');
-  const hmacNum = numero => hmacClave(C.digits(numero));
+  const hmacNum = numero => hmacClave(e164(numero));
   const hacerDueno = (uid, h) => { if (!uid) return; if (!duenos.has(uid)) duenos.set(uid, new Set()); duenos.get(uid).add(h); };
   const esDueno = (uid, h) => !!(duenos.get(uid) && duenos.get(uid).has(h));
   const sesionDe = h => { const s = sesiones.get(h); if (s && s.expira <= Date.now()) { sesiones.delete(h); return null; } return s || null; };
@@ -184,13 +196,15 @@ function createSms({ store: st, env, fetchImpl } = {}) {
   async function enviar(numero, texto, hash) {
     const msg = gsm7(texto);
     if (!msg) return { enviado: false, motivo: 'vacio' };
+    const to = e164(numero); // ningún llamador puede mandar otro formato
+    if (!to) return { enviado: false, motivo: 'numero_invalido' };
     if (cfg.proveedor === 'simulado') return { enviado: false, modo: 'simulado' };
-    const h = hash || hmacNum(numero);
+    const h = hash || hmacNum(to);
     if (b.usados >= cfg.budgetMax) { console.log(`SMS: presupuesto global agotado (${b.usados}/${cfg.budgetMax}). No se envía.`); return { enviado: false, motivo: 'presupuesto_global' }; }
     if ((b.porNumero[h] || 0) >= cfg.maxPorNumero) { console.log('SMS: tope por número agotado. No se envía.'); return { enviado: false, motivo: 'tope_numero' }; }
     if (!cfg.sendUrl || !cfg.apiToken) { console.log('SMS: falta SMS_SEND_URL o SMS_API_TOKEN. No se envía.'); return { enviado: false, motivo: 'sin_config' }; }
     const plantilla = cfg.sendBody || CUERPO_DEFECTO[cfg.proveedor] || CUERPO_DEFECTO.infinireach;
-    const body = plantilla.split('{to}').join(jsonEsc(numero)).split('{text}').join(jsonEsc(msg));
+    const body = plantilla.split('{to}').join(jsonEsc(to)).split('{text}').join(jsonEsc(msg));
     // Reserva ANTES del fetch: un timeout o un 5xx pueden haber enviado y cobrado el SMS, y varios
     // envíos simultáneos pasarían el chequeo antes de que alguno sume. No se devuelve si falla: es
     // conservador a propósito, porque el tope de 100 es duro.
@@ -319,7 +333,8 @@ function createSms({ store: st, env, fetchImpl } = {}) {
     // El simulador tiene su propio espacio de sesiones («sim|» + id completo, sin pasar por digits),
     // separado de los números reales.
     const claveSim = simular ? String(de || '').trim() : '';
-    const numero = simular ? claveSim : C.digits(de);
+    const numero = simular ? claveSim : e164(wa ? '+' + C.digits(de) : de); // Kapso lo manda con indicativo y sin «+»
+    if (!numero && !simular && msg) return { respuesta: '', enviado: false, motivo: 'numero_invalido' };
     if (!numero || !msg) return { respuesta: '', enviado: false, motivo: 'vacio' };
     // WhatsApp tiene su propio espacio de sesiones: el mismo número por SMS es otra conversación.
     const h = simular ? hmacClave('sim|' + claveSim) : wa ? hmacClave('wa|' + numero) : hmacNum(numero);
@@ -362,11 +377,13 @@ function createSms({ store: st, env, fetchImpl } = {}) {
   // El único saliente que no responde a un mensaje: el código LLEGÓ al registrar una entrega.
   async function enviarCodigo(numero, otp, { uid, entregaId, ciudad, canal = 'sms' } = {}) {
     const wa = canal === 'whatsapp';
-    const h = wa ? hmacClave('wa|' + C.digits(numero)) : hmacNum(C.digits(numero));
+    const num = e164(numero);
+    if (!num) return { enviado: false, motivo: 'numero_invalido' };
+    const h = wa ? hmacClave('wa|' + num) : hmacNum(num);
     hacerDueno(uid, h);
     const s = sesionDe(h) || {};
-    sesiones.set(h, { ...s, estado: 'registrado', uid: uid || s.uid, ciudad: ciudad || s.ciudad, entrega: entregaId, expira: Date.now() + SESION_MS, numeroCif: s.numeroCif || cifrarTel(cfg.secreto, numero) });
-    return wa ? enviarWhatsapp(numero, M.codigo(otp)) : enviar(C.digits(numero), M.codigo(otp), h);
+    sesiones.set(h, { ...s, estado: 'registrado', uid: uid || s.uid, ciudad: ciudad || s.ciudad, entrega: entregaId, expira: Date.now() + SESION_MS, numeroCif: s.numeroCif || cifrarTel(cfg.secreto, num) });
+    return wa ? enviarWhatsapp(num, M.codigo(otp)) : enviar(num, M.codigo(otp), h);
   }
 
   function limiteSimulador(client) {
@@ -390,4 +407,4 @@ function createSms({ store: st, env, fetchImpl } = {}) {
   return { cfg, procesar, enviar, enviarWhatsapp, whatsapp, enviarCodigo, presupuesto, limiteSimulador, debugPayload };
 }
 
-module.exports = { createSms, leerConfig, gsm7, verificarFirma, extraer, extraerKapso };
+module.exports = { createSms, leerConfig, gsm7, verificarFirma, extraer, extraerKapso, e164 };
