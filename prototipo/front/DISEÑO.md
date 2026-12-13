@@ -89,12 +89,13 @@ Reglas:
 ## Entrada y recorrido guiado
 
 - La primera visita muestra una barra fija abajo (`.guia`), no una ventana que tape el contenido: una
-  frase, «Empezar» y «Ahora no». Nunca bloquea la página ni pide datos.
-- En el recorrido la barra dice solo el paso que sigue («Paso 2 de 7»), con un botón que lleva a la
-  pantalla correcta. Los pasos se marcan solos al hacerlos; no hay «Siguiente» que avance sin hacer nada.
-- En celular la barra muestra solo el título y los botones (la frase de apoyo se oculta) y el botón
-  flotante del recorrido desaparece mientras la barra está visible.
-- Al terminar, la barra invita a «Ponlo a prueba».
+  frase, «Empezar el recorrido» y «Ahora no». Nunca bloquea la página ni pide datos.
+- Cada paso dice, con palabras sencillas, qué hacer y dónde («Toca «Hola» en el chat…»), lleva a la
+  pantalla correcta y resalta el lugar con un borde menta (`.foco`).
+- «Siguiente» y «Atrás» siempre están: quien solo quiere mirar puede avanzar sin hacer el paso. Si lo
+  hace, el paso se marca «Hecho».
+- La franja de arriba de la barra muestra los 7 pasos: el actual y los ya hechos.
+- Al terminar, la barra resume qué es Llegó en una frase e invita a «Ponlo a prueba».
 
 ## Hacer y no hacer
 

@@ -597,6 +597,7 @@ details.tech ul.acts{max-height:min(360px,50vh)}
 @media(max-height:760px){.tourbtn{padding:0 6px;min-height:52px;gap:0}.tourbtn>span:last-child{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}}
 /* ícono de cada sección pública: orienta sin leer */
 .hico{display:grid;place-items:center;width:48px;height:48px;border-radius:50%;background:var(--sun);color:var(--onsun);margin:0 0 14px}
+.hamb{display:flex;gap:10px;align-items:flex-start;margin:-6px 0 20px;max-width:46ch;font-size:16px;line-height:1.45;color:var(--onm)}.hamb svg{flex:none;color:var(--sun);margin-top:2px}.hamb .linkbtn{color:var(--on)}
 /* medida del reto en la portada */
 .meta{display:flex;gap:14px;align-items:center;margin:14px 0 10px;padding:14px 16px;border-radius:var(--r);background:#ffffff14}
 .meta b{font-family:var(--disp);font-weight:800;font-size:clamp(34px,4vw,46px);line-height:1;color:var(--sun);font-variant-numeric:tabular-nums;white-space:nowrap}
@@ -612,16 +613,21 @@ details.tech ul.acts{max-height:min(360px,50vh)}
 .sims li.ok{background:var(--okbg)}.sims li.ok .simn{background:var(--ok);color:var(--bg)}.sims li.ok .simres b{color:var(--ok)}
 .sims li.bad{background:var(--badbg)}.sims li.bad .simn{background:var(--bad);color:var(--bg)}.sims li.bad .simres b{color:var(--bad)}
 @media(max-width:600px){.sims li{grid-template-columns:auto minmax(0,1fr)}.sims li>.btn{grid-column:2;justify-self:start}}
-/* recorrido guiado: una barra abajo con el paso que sigue */
-.guia{position:fixed;left:0;right:0;bottom:0;z-index:29;display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center;justify-content:space-between;background:var(--ink);color:var(--bg);padding:12px max(5vw,16px) calc(12px + env(safe-area-inset-bottom));box-shadow:0 -8px 24px -12px #00000066}
-.guia>div:not(.gbar):not(.gbtn){flex:1 1 260px;min-width:0}
-.guia b{display:block;font-family:var(--disp);font-size:18px;line-height:1.25}.guia b small{font-family:var(--text);font-weight:700;font-size:13px;color:var(--sun);margin-right:6px}
-.guia span{display:block;font-size:15px;opacity:.82}
-.gbtn{display:flex;align-items:center;gap:6px 14px;flex-wrap:wrap}.guia .linkbtn{color:inherit}.guia .x{color:inherit;background:transparent;border:0;min-width:44px;min-height:44px;cursor:pointer}
-.gbar{position:absolute;left:0;right:0;top:0;height:4px;background:#ffffff22}.gbar i{display:block;height:100%;background:var(--sun);transition:width .4s var(--curva)}
-body.conguia{padding-bottom:96px}body.conguia .tourbtn{display:none}
-@media(max-width:600px){.guia{gap:6px 12px;padding-top:12px}.guia span{display:none}.guia b{font-size:17px}body.conguia{padding-bottom:110px}}
-@media(prefers-reduced-motion:reduce){.gbar i{transition:none}}
+/* recorrido guiado: una barra abajo que dice qué hacer en cada paso */
+.guia{position:fixed;left:0;right:0;bottom:0;z-index:29;display:flex;flex-wrap:wrap;gap:10px 22px;align-items:center;justify-content:space-between;background:var(--ink);color:var(--bg);padding:16px max(5vw,16px) calc(14px + env(safe-area-inset-bottom));box-shadow:0 -8px 24px -12px #00000066}
+.gtxt{flex:1 1 320px;min-width:0}
+.guia b{display:block;font-family:var(--disp);font-size:19px;line-height:1.25}.guia b small{font-family:var(--text);font-weight:700;font-size:14px;color:var(--sun);margin-right:8px}
+.guia b em{font-style:normal;font-family:var(--text);font-size:14px;color:var(--sun);margin-left:8px;white-space:nowrap}.guia b em svg,.guia b>svg{vertical-align:-3px}
+.guia span{display:block;font-size:16px;line-height:1.4;margin-top:3px;max-width:70ch}
+.gbtn{display:flex;align-items:center;gap:6px 12px;flex-wrap:wrap}.guia .linkbtn{color:inherit}.guia .btn.line{color:inherit}
+.guia .x{color:inherit;background:transparent;border:0;min-width:44px;min-height:44px;cursor:pointer}
+.gdots{position:absolute;left:0;right:0;top:0;display:flex;gap:3px;list-style:none;margin:0;padding:0}
+.gdots li{flex:1;height:5px;background:color-mix(in srgb,currentColor 18%,transparent)}.gdots li.done{background:var(--btn)}.gdots li.now{background:var(--sun)}
+.foco{outline:3px solid var(--sun);outline-offset:6px;border-radius:var(--rs);animation:foco 1.4s var(--curva) 2}
+@keyframes foco{50%{outline-offset:12px}}
+body.conguia{padding-bottom:120px}body.conguia .tourbtn{display:none}
+@media(max-width:600px){.guia{gap:8px 12px;padding-top:14px}.guia b{font-size:17px}.guia span{font-size:15px}body.conguia{padding-bottom:230px}}
+@media(prefers-reduced-motion:reduce){.foco{animation:none}}
 /* accesibilidad: un detalle discreto en la cabecera, no el foco */
 .skip{position:absolute;left:12px;top:-60px;z-index:60;background:var(--btn);color:#fff;padding:10px 16px;border-radius:99px;font-weight:700}
 .skip:focus{top:10px}

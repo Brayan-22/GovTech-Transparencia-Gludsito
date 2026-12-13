@@ -266,6 +266,7 @@
       <div>
         <h1>Sigue cada apoyo tras el sismo, hasta que llega</h1>
         <p class="hlead"><b>Llegó</b> es el registro único de Manizales, Pereira y Cali: cruza las listas para que nadie reciba dos veces, y cada comerciante confirma con un código que el apoyo sí le llegó.</p>
+        <p class="hamb">${ico('globe', 20)}<span>Hoy sigue los apoyos del sismo. Está hecho para cualquier emergencia en Colombia: inundaciones, deslizamientos, sequías. <button class="linkbtn kbtn" data-act="programs">Ver cómo</button></span></p>
         <ol class="how" aria-label="Cómo funciona">
           <li><i aria-hidden="true">${ico('chat', 20)}</i><span><b>Se inscribe</b> por WhatsApp o mensaje de texto</span></li>
           <li><i aria-hidden="true">${ico('check', 20)}</i><span><b>Recibe y confirma</b> con su código LLEGÓ</span></li>
@@ -1656,17 +1657,40 @@
     return mine ? `<button class="btn ghost sm" data-act="ttry" data-code="${esc(mine.code)}">Ir</button>` : `<button class="btn ghost sm" data-act="tejemplo">Ir</button>`;
   }
   const pasoBtn = (s, cls, txt) => s[0] === 'verifica' && API.ok ? tourVerifica().replace('btn ghost sm', cls).replace('>Ir<', `>${txt}<`) : `<button class="${cls}" data-act="goto" data-v="${s[3]}">${txt}</button>`;
-  // Barra de entrada: la primera vez invita al recorrido; después muestra solo el paso que sigue.
+  // Recorrido guiado: dice qué hacer en cada paso con palabras sencillas, lleva a la pantalla y resalta dónde.
+  // [pantalla, dónde mirar, qué hacer]. Mismo orden que STEPS.
+  const GUIA = [
+    ['comerciante', '#msgs', 'Toca «Hola» en el chat y responde como si tuvieras un negocio. Usa una cédula inventada, nunca una real.'],
+    ['coordinacion', '#view section', 'Así lo ve un funcionario: cada persona aparece una sola vez, aunque esté en varias listas. Aquí solo hay que mirar.'],
+    ['punto', '#p-donar', 'Una empresa o fundación elige una necesidad y declara qué va a aportar. Toca una necesidad para probarlo.'],
+    ['punto', 'form[data-form=lookup]', 'Antes de entregar se consulta la cédula. Toca «Alguien que ya recibió», debajo del número: Llegó responde solo sí o no.'],
+    ['punto', 'form[data-form=lookup]', 'Ahora toca «Alguien que aún no ha recibido» y después «Entregar y pedir el código».'],
+    ['punto', 'form[data-form=otp]', 'El comerciante dicta su código de 4 números. En esta demo aparece debajo: tócalo y confirma.'],
+    ['inicio', '#s-sigue', 'Cualquier persona puede seguir el apoyo. Toca «Probar con un apoyo de ejemplo» y mira cada paso, sin nombres ni cédulas.']
+  ];
+  let guiaVisto = '';
+  function guiaIr(n) {
+    S.guia = 'on'; S.guiaN = Math.max(0, Math.min(STEPS.length - 1, n)); tourOpen = false; guiaVisto = ''; save();
+    const v = GUIA[S.guiaN][0];
+    if (view() === v) render(); else go(v);
+  }
+  // Barra de entrada: la primera vez invita al recorrido; después guía paso a paso.
   function renderGuia(done) {
     const g = $('#guia');
-    const sig = STEPS.find(s => !S.steps[s[0]]);
-    const modo = tourOpen || S.guia === 'off' ? '' : !S.guia ? (done ? '' : 'hola') : 'on';
+    document.querySelectorAll('.foco').forEach(x => x.classList.remove('foco'));
+    const modo = tourOpen || S.guia === 'off' ? '' : !S.guia ? (done ? '' : 'hola') : S.guia;
     g.hidden = !modo; document.body.classList.toggle('conguia', !!modo);
     if (!modo) return;
-    if (modo === 'hola') g.innerHTML = `<div><b>¿Primera vez? Sigue un apoyo en 7 pasos</b><span>De la inscripción a la prueba pública. Los pasos se marcan solos mientras usas la demo.</span></div><div class="gbtn"><button class="btn sun sm" data-act="guiaon">Empezar</button><button class="linkbtn" data-act="guiaoff">Ahora no</button></div>`;
-    else if (!sig) g.innerHTML = `<div><b>Recorrido completo.</b><span>Seguiste un apoyo desde la inscripción hasta la prueba pública.</span></div><div class="gbtn"><button class="btn sun sm" data-act="jump" data-to="s-prueba">Ahora intenta hacer trampa</button><button class="linkbtn" data-act="guiaoff">Cerrar</button></div>`;
-    else { const n = STEPS.indexOf(sig) + 1; const aqui = sig[3] === view();
-      g.innerHTML = `<div class="gbar" role="progressbar" aria-valuemin="0" aria-valuemax="${STEPS.length}" aria-valuenow="${done}" aria-label="Avance del recorrido"><i style="width:${100 * done / STEPS.length}%"></i></div><div><b><small>Paso ${n} de ${STEPS.length}</small> ${sig[1]}</b><span>${sig[2]}${aqui ? '. Hazlo en esta pantalla.' : ''}</span></div><div class="gbtn">${aqui ? '' : pasoBtn(sig, 'btn sun sm', 'Ir al paso')}<button class="linkbtn" data-act="tour">Ver los 7</button><button class="x" data-act="guiaoff" aria-label="Cerrar el recorrido guiado">${ico('x', 18)}</button></div>`; }
+    if (modo === 'hola') { g.innerHTML = `<div class="gtxt"><b>¿Primera vez? Te mostramos Llegó en 7 pasos</b><span>La historia de un apoyo, desde que un comerciante se inscribe hasta que cualquiera puede comprobar que le llegó. Toma unos 3 minutos.</span></div><div class="gbtn"><button class="btn sun sm" data-act="guiaon">Empezar el recorrido</button><button class="linkbtn" data-act="guiaoff">Ahora no</button></div>`; return; }
+    if (modo === 'fin') { g.innerHTML = `<div class="gtxt"><b>${ico('check', 18)} Eso es Llegó</b><span>Un apoyo se sigue de principio a fin, nadie recibe dos veces y cualquiera puede comprobarlo sin ver datos personales. Hoy es el sismo; sirve igual para la próxima emergencia en Colombia.</span></div><div class="gbtn"><button class="btn sun sm" data-act="jump" data-to="s-prueba">Ahora intenta hacer trampa</button><button class="linkbtn" data-act="guiaoff">Cerrar</button></div>`; return; }
+    const n = Math.max(0, Math.min(STEPS.length - 1, S.guiaN || 0)), st = STEPS[n], gu = GUIA[n];
+    const hecho = !!S.steps[st[0]], aqui = gu[0] === view() || (n === 6 && view() === 'apoyo');
+    g.innerHTML = `<ol class="gdots" aria-hidden="true">${STEPS.map((x, i) => `<li class="${i === n ? 'now' : ''} ${S.steps[x[0]] ? 'done' : ''}"></li>`).join('')}</ol>
+      <div class="gtxt"><b><small>Paso ${n + 1} de ${STEPS.length}</small> ${st[1]}${hecho ? ` <em>${ico('check', 16)} Hecho</em>` : ''}</b><span>${gu[2]}</span></div>
+      <div class="gbtn">${aqui ? '' : `<button class="btn sun sm" data-act="guiair" data-n="${n}">Llévame ahí</button>`}${n ? `<button class="linkbtn" data-act="guiair" data-n="${n - 1}">Atrás</button>` : ''}${n < STEPS.length - 1 ? `<button class="btn ${aqui ? 'sun' : 'line'} sm" data-act="guiair" data-n="${n + 1}">Siguiente</button>` : `<button class="btn ${aqui ? 'sun' : 'line'} sm" data-act="guiafin">Terminar</button>`}<button class="x" data-act="guiaoff" aria-label="Cerrar el recorrido guiado">${ico('x', 18)}</button></div>`;
+    // Resalta dónde mirar; solo se desplaza hasta ahí al llegar al paso, no en cada repintado.
+    const t = aqui && (document.querySelector(gu[1]) || (n === 5 && document.querySelector('form[data-form=lookup]')));
+    if (t) { t.classList.add('foco'); const k = n + view(); if (guiaVisto !== k) { guiaVisto = k; setTimeout(() => t.scrollIntoView({ block: 'center', behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' }), 60); } }
   }
   function renderTour() {
     const done = STEPS.filter(s => S.steps[s[0]]).length;
@@ -1798,7 +1822,9 @@
     jump: el => jumpTo(el.dataset.to),
     tejemplo: () => abrirEjemplo(),
     sim: el => correrSim(el.dataset.id || ''),
-    guiaon: () => { S.guia = 'on'; tourOpen = false; save(); renderTour(); const p = STEPS.find(x => !S.steps[x[0]]); if (p && p[3] !== view()) go(p[3]); },
+    guiaon: () => guiaIr(Math.max(0, STEPS.findIndex(x => !S.steps[x[0]]))),
+    guiair: el => guiaIr(Number(el.dataset.n)),
+    guiafin: () => { S.guia = 'fin'; save(); renderTour(); },
     guiaoff: () => { S.guia = 'off'; save(); renderTour(); },
     ttry: el => { tourOpen = false; location.hash = 'apoyo/' + encodeURIComponent(el.dataset.code); },
     trkverify: () => trkVerify(),
