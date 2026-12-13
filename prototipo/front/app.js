@@ -407,27 +407,53 @@
     } catch { bitLocal = { error: true }; }
     keepY(() => {});
   }
+  // Cadena visual: cada acto es un eslabón unido al anterior. El cambiado va en rojo y lo que sigue
+  // queda en duda (punteado); al final, el sello en Bitcoin. Lo técnico vive en «Detalles técnicos».
+  const ACTO_ICO = { entrega: 'box', confirmacion: 'check', sin_confirmar: 'clock', disputa: 'alert', resolucion: 'shield', duplicado_evitado: 'copy', cedula_bloqueada: 'lock', programa_creado: 'plus' };
+  const ACTO_CORTO = { entrega: 'Entrega', confirmacion: 'Confirmada', sin_confirmar: 'Sin confirmar', disputa: '«No me llegó»', resolucion: 'Revisada', duplicado_evitado: 'Duplicado frenado', cedula_bloqueada: 'Cédula bloqueada', programa_creado: 'Programa nuevo' };
+  function eslabones(actos, { roto = 0, sello = null, label }) {
+    const li = actos.map(e => {
+      if (e.gap) return `<li class="gap" aria-hidden="true">${esc(e.gap)}</li>`;
+      const cls = roto && e.n === roto ? 'rot' : roto && e.n > roto ? 'duda' : 'ok';
+      const etq = e.etq || ACTO_CORTO[e.tipo] || e.tipo;
+      return `<li class="${cls}"><i aria-hidden="true">${ico(cls === 'rot' ? 'alert' : ACTO_ICO[e.tipo] || 'check', 20)}</i><b>Paso ${num(e.n)}</b><span>${esc(etq)}</span>${cls === 'rot' ? '<em>Lo cambiaron</em>' : cls === 'duda' ? '<span class="sr">: en duda porque un paso anterior cambió</span>' : ''}</li>`;
+    }).join('');
+    const sl = sello ? `<li class="sello ${sello.cls}"><i aria-hidden="true">${ico(sello.cls === 'bad' ? 'alert' : 'lock', 20)}</i><b>Sello</b><span>${esc(sello.txt)}</span></li>` : '';
+    return `<ol class="links" tabindex="0" aria-label="${esc(label)}">${li}${sl}</ol>`;
+  }
+  const selloInfo = (s, ok) => !s ? { cls: 'pend', txt: 'Todavía sin sellar' } : !ok ? { cls: 'bad', txt: 'Ya no coincide' }
+    : s.estado === 'pendiente_bitcoin' ? { cls: 'pend', txt: 'En Bitcoin, confirmando' } : { cls: 'pend', txt: 'Guardado; se reintenta' };
+  const estadoBox = (ok, titulo, texto, grande = true) => `<div class="estado ${ok ? 'ok' : 'bad'}${grande ? '' : ' sm'}" role="${ok ? 'status' : 'alert'}">${ico(ok ? (grande ? 'shield' : 'check') : 'alert', grande ? 34 : 26)}<div><b>${titulo}</b><span>${texto}</span></div></div>`;
   function chainSec() {
     if (!API.ok) return '';
     if (!BIT) { loadBit(); return bitError ? `<section class="band soft" id="s-bitacora"><div class="wrap"><p class="muted small" role="alert">No se pudo cargar la bitácora: ${esc(bitError)}.</p></div></section>` : ''; }
-    const v = BIT.verificacion, s = BIT.ultimo_sello;
-    const fecha = fdt;
-    const estado = s ? (s.estado === 'pendiente_bitcoin' ? `Enviado a OpenTimestamps el ${fecha(s.fecha)}; Bitcoin lo confirma en unas horas; desde ahí nadie puede cambiar lo que pasó antes.` : `Sellado localmente el ${fecha(s.fecha)}; OpenTimestamps no respondió y se reintenta en el próximo sello.`) : 'Aún no hay sello.';
-    const L = bitLocal;
-    const local = !L ? '' : L.cargando ? '<p class="muted">Verificando en tu navegador…</p>' : L.error ? '<p class="muted">No se pudo descargar la bitácora.</p>'
-      : L.ok ? `<div class="chain ok">${ico('check', 20)}<span>Tu navegador recalculó las ${num(L.total)} huellas en ${L.ms} ms: la cadena está completa${L.enSello ? ' y coincide con el último sello' : L.enSello === false ? ', pero no coincide con el último sello' : ''}.</span></div>`
-      : `<div class="chain bad">${ico('alert', 20)}<span>Tu navegador encontró la cadena rota en el acto ${num(L.roto_en)}: ${esc(L.motivo)}</span></div>`;
+    const v = BIT.verificacion, s = BIT.ultimo_sello, L = bitLocal;
+    const roto = !v.ok ? v.roto_en : L && L.ok === false ? L.roto_en : 0;
+    let actos = BIT.ultimos.slice(0, 5).reverse();
+    if (roto && actos.length && roto < actos[0].n) actos = [{ n: roto, etq: 'Aquí se rompió' }, { gap: '…' }, ...actos];
+    const enviado = s && s.estado === 'pendiente_bitcoin';
+    const pasoS = (hecho, t, nota) => `<li class="${hecho ? 'hecho' : ''}"><i aria-hidden="true">${ico(hecho ? 'check' : 'clock', 18)}</i><span>${t}${nota ? `<small> · ${nota}</small>` : ''}<span class="sr">${hecho ? ': hecho' : ': pendiente'}</span></span></li>`;
+    const local = !L ? '' : L.cargando ? '<p class="muted" role="status">Revisando paso por paso en tu celular…</p>' : L.error ? '<p class="muted" role="alert">No se pudo descargar la cadena. Intenta de nuevo.</p>'
+      : L.ok ? estadoBox(true, 'Sí, está completa', `Tu celular revisó los ${num(L.total)} pasos en ${L.ms} ms${L.enSello ? ' y coinciden con el sello' : L.enSello === false ? ', pero no coinciden con el último sello' : ''}. No tuvo que confiar en nosotros.`, false)
+      : estadoBox(false, `No: está rota en el paso ${num(L.roto_en)}`, 'Lo que dice ese paso ya no es lo que se anotó al principio. El detalle técnico está más abajo.', false);
     return `<section class="band soft" id="s-bitacora"><div class="wrap">
-      <div class="sechead"><h2>Cada paso del proceso queda sellado en Bitcoin: nadie puede cambiar lo que pasó sin que se note</h2><p class="muted">Ni la alcaldía, ni una fundación, ni el equipo de Llegó. Cada entrega, confirmación y disputa se encadena con la anterior, y la huella se sella en Bitcoin con OpenTimestamps. Sin cédulas ni nombres.</p></div>
-      ${v.ok ? `<div class="chain ok">${ico('shield', 20)}<span>Cadena íntegra: ${num(BIT.total)} actos encadenados${BIT.sin_sellar ? `, ${num(BIT.sin_sellar)} esperan el próximo sello` : ''}.</span></div>` : `<div class="chain bad">${ico('alert', 20)}<span>Cadena rota en el acto ${num(v.roto_en)}: ${esc(v.motivo)} No se puede sellar hasta revisarlo.</span></div>`}
+      <div class="sechead"><h2>Nadie puede cambiar lo que pasó sin que se note</h2><p class="muted">Cada entrega, confirmación y reclamo queda anotado como un eslabón unido al anterior. Si alguien cambia uno, la cadena se rompe y cualquiera lo ve. Luego se sella en Bitcoin, un registro público que nadie controla: ni la alcaldía, ni una fundación, ni nosotros. Sin cédulas ni nombres.</p></div>
+      ${v.ok ? estadoBox(true, 'Nadie ha cambiado nada', `${num(BIT.total)} pasos anotados y unidos uno a uno${BIT.sin_sellar ? `; ${num(BIT.sin_sellar)} esperan el próximo sello` : ''}.`)
+        : estadoBox(false, `Alguien cambió el paso ${num(v.roto_en)}`, `La cadena se rompió ahí: desde ese paso no se puede confiar en lo anotado y no se puede sellar hasta revisarlo.${BIT.alteracion_demo ? ' Es la prueba de la demo: puedes deshacerla abajo.' : ''}`)}
+      <p class="small muted chainlbl">Los últimos pasos, del más viejo al más nuevo:</p>
+      ${eslabones(actos, { roto, sello: selloInfo(s, v.ok), label: 'Últimos pasos de la cadena y su sello' })}
       <div class="two">
-        <div><h3>Último sello</h3>${s ? `<p>${esc(estado)}</p><p class="small muted">Actos 1 a ${num(s.hasta)} · huella <span class="hash">${esc(s.raiz)}</span></p>
-          <div class="btnrow"><a class="btn sm" href="api/bitacora/sellos/${s.i}.txt">Descargar sello</a>${s.estado === 'pendiente_bitcoin' ? `<a class="btn sm" href="api/bitacora/sellos/${s.i}.ots">Descargar prueba .ots</a>` : ''}</div>
-          <p class="small muted">Para comprobarlo por fuera: sube el sello y la prueba en <a href="https://opentimestamps.org" target="_blank" rel="noopener">opentimestamps.org</a>.</p>` : `<p class="muted">${estado}</p>`}
-          <div class="btnrow"><button class="btn" data-act="bitverify">${ico('shield', 18)} Verificar en mi navegador</button></div>${local}
-          ${API.demo ? `<p class="small muted">Prueba para la demo: ${BIT.alteracion_demo ? `<button class="linkbtn" data-act="bitrestore">deshacer la alteración del acto ${num(BIT.alteracion_demo)}</button>` : '<button class="linkbtn" data-act="bittamper">simular que alguien cambia una entrega vieja</button>'}.</p>` : ''}</div>
-        <div><h3>Últimos actos</h3><ul class="acts" tabindex="0" aria-label="Últimos actos de la bitácora">${BIT.ultimos.map(e => `<li><b>${num(e.n)}</b><span>${esc(ACTO[e.tipo] || e.tipo)}${e.datos.entrega ? ` · ${esc(e.datos.entrega)}` : ''}${e.datos.fuente ? ` · ${esc(e.datos.fuente)}` : ''}${e.datos.ciudad ? ` · ${esc(e.datos.ciudad)}` : ''}<br><code>${esc(e.hash.slice(0, 24))}…</code></span><small class="muted">${esc(new Date(e.ts).toLocaleDateString('es-CO', { day: 'numeric', month: 'short', timeZone: TZ }))}</small></li>`).join('')}</ul></div>
+        <div><h3>Cómo queda sellado</h3><ol class="sstep">${pasoS(true, 'Anotado')}${pasoS(true, 'Unido a la cadena')}${pasoS(enviado, 'Enviado a Bitcoin', s && !enviado ? 'se reintenta en el próximo sello' : s ? esc(fdt(s.fecha)) : '')}${pasoS(false, 'Confirmado por Bitcoin', 'tarda unas horas')}</ol></div>
+        <div><h3>Compruébalo tú</h3><p class="muted small">Tu celular baja la cadena y revisa cada eslabón, sin confiar en el servidor.</p>
+          <div class="btnrow"><button class="btn" data-act="bitverify">${ico('shield', 18)} Comprobar ahora</button></div>${local}
+          ${API.demo ? `<p class="small muted">Prueba para la demo: ${BIT.alteracion_demo ? `<button class="linkbtn" data-act="bitrestore">deshacer el cambio del paso ${num(BIT.alteracion_demo)}</button>` : '<button class="linkbtn" data-act="bittamper">simular que alguien cambia una entrega vieja</button>'}.</p>` : ''}</div>
       </div>
+      <details class="tech"><summary>Detalles técnicos para auditores</summary>
+        <p class="small muted">Cada paso guarda una huella SHA-256 calculada con la del paso anterior; por eso cambiar uno rompe todos los siguientes. ${s ? `El sello ${num(s.i)} cubre los pasos 1 a ${num(s.hasta)} con la huella <span class="hash">${esc(s.raiz)}</span>, anclada en Bitcoin con OpenTimestamps.` : 'Aún no hay sello.'}</p>
+        ${s ? `<div class="btnrow"><a class="btn sm" href="api/bitacora/sellos/${s.i}.txt">Descargar sello</a>${enviado ? `<a class="btn sm" href="api/bitacora/sellos/${s.i}.ots">Descargar prueba .ots</a>` : ''}</div>
+        <p class="small muted">Para comprobarlo por fuera: sube el sello y la prueba en <a href="https://opentimestamps.org" target="_blank" rel="noopener">opentimestamps.org</a>.</p>` : ''}
+        <ul class="acts" tabindex="0" aria-label="Últimos pasos con su huella">${BIT.ultimos.map(e => `<li><b>${num(e.n)}</b><span>${esc(ACTO[e.tipo] || e.tipo)}${e.datos.entrega ? ` · ${esc(e.datos.entrega)}` : ''}${e.datos.fuente ? ` · ${esc(e.datos.fuente)}` : ''}${e.datos.ciudad ? ` · ${esc(e.datos.ciudad)}` : ''}<br><code>${esc(e.hash.slice(0, 24))}…</code></span><small class="muted">${esc(new Date(e.ts).toLocaleDateString('es-CO', { day: 'numeric', month: 'short', timeZone: TZ }))}</small></li>`).join('')}</ul>
+      </details>
     </div></section>`;
   }
   // ---------- datos abiertos: descargas ----------
@@ -514,27 +540,35 @@
   function trkBody(T, d) {
     const ico6 = { hecho: 'check', pendiente: 'clock', alerta: 'alert' };
     const s = d.sello;
-    // Los pasos 1 a 4 quedan en un mismo acto: la huella se muestra una vez, en el último; los demás lo avisan.
-    const propios4 = d.pasos.filter(x => x.id !== 'sellado');
-    const grupoFin = x => { let k = propios4.indexOf(x); if (k < 0 || !x.acto) return null; while (propios4[k + 1] && propios4[k + 1].acto === x.acto) k++; return propios4[k]; };
-    const pasos = d.pasos.map(x => { const fin = grupoFin(x); return `<li class="${esc(x.estado)}"><i class="mk" aria-hidden="true">${ico(ico6[x.estado] || 'clock', 18)}</i><div>
+    const pasos = d.pasos.map(x => `<li class="${esc(x.estado)}"><i class="mk" aria-hidden="true">${ico(ico6[x.estado] || 'clock', 18)}</i><div>
         <h3>${esc(x.titulo)} <span class="stt">${esc(PASO_TXT[x.estado] || x.estado)}</span></h3>
         <p>${esc(x.detalle)}</p>
-        ${fin && fin !== x ? `<small class="muted">Se anotó en el mismo acto que «${esc(fin.titulo)}» (más abajo).</small>`
-          : x.huella ? `<small class="muted">Acto ${num(x.acto)} de la bitácora · ${esc(fdt(x.fecha))}<br>huella <code class="hash">${esc(x.huella.slice(0, 24))}…</code></small>` : '<small class="muted">Sin acto en la bitácora todavía.</small>'}
-      </div></li>`; }).join('');
+        ${x.fecha ? `<small class="muted">${esc(fdt(x.fecha))}</small>` : ''}
+      </div></li>`).join('');
+    // Eslabones de este apoyo: un acto puede cubrir varios pasos; se nombra por el último.
+    const porActo = new Map();
+    for (const x of d.pasos) if (x.acto && x.id !== 'sellado') porActo.set(x.acto, { n: x.acto, etq: x.titulo, tipo: x.estado === 'alerta' ? 'disputa' : /confirm/.test(x.id) ? 'confirmacion' : 'entrega' });
+    const propios = [...porActo.values()].sort((a, b) => a.n - b.n);
     const V = T.ver;
-    const res = !V ? '' : V.cargando ? '<p class="muted" role="status">Verificando en tu navegador…</p>' : V.error ? '<p class="muted" role="alert">No se pudo descargar la bitácora para verificar.</p>'
-      : `<div class="chain ${V.veredicto === 'ok' ? 'ok' : 'bad'}" role="${V.veredicto === 'ok' ? 'status' : 'alert'}">${ico(V.veredicto === 'ok' ? 'check' : 'alert', 20)}<span><b>${V.veredicto === 'ok' ? 'Nadie lo cambió.' : 'Algo cambió.'}</b> ${esc(V.texto)} <small class="muted">(${V.ms} ms)</small></span></div>
-        <details><summary>Ver las huellas que recalculó tu navegador</summary><ul class="acts hl">${V.propios.map(x => `<li><b>${num(x.n)}</b><span>${esc(ACTO[x.tipo] || x.tipo)}<br><code>${esc(x.calc || 'sin acto')}</code></span><small class="${x.ok ? '' : 'badt'}">${x.ok ? 'coincide' : 'no coincide'}</small></li>`).join('')}</ul></details>`;
+    const malo = V && V.propios ? V.propios.find(x => !x.ok) : null;
+    const roto = V && V.veredicto === 'roto' ? (malo ? malo.n : (propios[0] || {}).n || 0) : 0;
+    const cadena = propios.length ? eslabones([...(propios[0].n > 1 ? [{ gap: `${num(propios[0].n - 1)} pasos antes` }] : []), ...propios], { roto, sello: selloInfo(s, !roto), label: 'Los eslabones de este apoyo y su sello' }) : '';
+    const res = !V ? '' : V.cargando ? '<p class="muted" role="status">Revisando paso por paso en tu celular…</p>' : V.error ? '<p class="muted" role="alert">No se pudo descargar la cadena para comprobar. Intenta de nuevo.</p>'
+      : estadoBox(V.veredicto === 'ok', V.veredicto === 'ok' ? 'No. Nadie lo cambió.' : 'Sí. Algo cambió.', `${esc(V.texto)} <small>(${V.ms} ms)</small>`, false);
+    const huellas = d.pasos.filter(x => x.huella).map(x => `<li><b>${num(x.acto)}</b><span>${esc(x.titulo)}<br><code>${esc(x.huella)}</code></span><small class="${V && V.propios && V.propios.some(p => p.n === x.acto && !p.ok) ? 'badt' : ''}">${V && V.propios ? (V.propios.some(p => p.n === x.acto && !p.ok) ? 'no coincide' : 'coincide') : ''}</small></li>`).join('');
     return `<div class="ticket"><span class="muted small">Constancia de entrega</span><span class="code">${esc(d.constancia)}</span>
       <dl><dt>Apoyo</dt><dd>${esc(d.tipo)}${d.monto ? ' · ' + esc(d.monto) : ''}</dd><dt>Entregó</dt><dd>${esc(d.fuente)}</dd><dt>Ciudad</dt><dd>${esc(d.ciudad)}</dd><dt>Fecha</dt><dd>${esc(fdate(d.fecha))}</dd></dl></div>
       <ol class="line" aria-label="Los seis pasos de este apoyo">${pasos}</ol>
-      <div class="vbox"><h2>Verifica que nadie lo cambió</h2>
-        <p class="muted">Tu navegador baja la bitácora completa, recalcula cada huella con SHA-256 sin confiar en nosotros y la compara con el sello${s ? ` ${num(s.i)}` : ''}.</p>
-        <div class="btnrow"><button class="btn" data-act="trkverify">${ico('shield', 18)} Verifica que nadie lo cambió</button></div>${res}
-        ${s ? `<p class="small muted">Para comprobarlo por fuera: baja el <a href="api/bitacora/sellos/${s.i}.txt">sello</a>${s.estado === 'pendiente_bitcoin' ? ` y su <a href="api/bitacora/sellos/${s.i}.ots">prueba .ots</a>` : ''} y súbelos en <a href="https://opentimestamps.org" target="_blank" rel="noopener">opentimestamps.org</a>.</p>` : ''}
-        ${API.demo ? `<p class="small muted">Prueba para la demo: ${T.alt ? '<button class="linkbtn" data-act="trkrestore">deshacer la alteración</button>' : '<button class="linkbtn" data-act="trkalter">simular que alguien cambia una entrega vieja</button>'}.</p>` : ''}
+      <div class="vbox"><h2>¿Alguien cambió este apoyo?</h2>
+        <p class="muted">Cada paso de este apoyo es un eslabón de la misma cadena que todos los demás. Tu celular la baja completa y revisa que nada haya cambiado, sin confiar en nosotros.</p>
+        ${cadena}
+        <div class="btnrow"><button class="btn" data-act="trkverify">${ico('shield', 18)} Comprobar ahora</button></div>${res}
+        ${API.demo ? `<p class="small muted">Prueba para la demo: ${T.alt ? '<button class="linkbtn" data-act="trkrestore">deshacer el cambio</button>' : '<button class="linkbtn" data-act="trkalter">simular que alguien cambia una entrega vieja</button>'}.</p>` : ''}
+        <details class="tech"><summary>Detalles técnicos para auditores</summary>
+          <p class="small muted">Huella SHA-256 de cada acto de este apoyo${V && V.propios ? ', comparada con la que recalculó tu navegador' : ''}.</p>
+          ${huellas ? `<ul class="acts hl">${huellas}</ul>` : '<p class="small muted">Todavía no hay actos anotados.</p>'}
+          ${s ? `<p class="small muted">Para comprobarlo por fuera: baja el <a href="api/bitacora/sellos/${s.i}.txt">sello ${num(s.i)}</a>${s.estado === 'pendiente_bitcoin' ? ` y su <a href="api/bitacora/sellos/${s.i}.ots">prueba .ots</a>` : ''} y súbelos en <a href="https://opentimestamps.org" target="_blank" rel="noopener">opentimestamps.org</a>.</p>` : ''}
+        </details>
       </div>
       <p class="note">${ico('lock', 18)}<span>Esta página no muestra nombres, cédulas, teléfonos ni el punto exacto de entrega: solo la ciudad.</span></p>`;
   }
@@ -1763,6 +1797,36 @@
     if (!lowEnd()) logoLean();
   }
 
+  // Accesibilidad: letra más grande, más contraste, sin animaciones y lectura en voz alta (voz del
+  // navegador, sin costo ni red). Discreto: un botón en la cabecera; se guarda en este celular.
+  (function accesibilidad() {
+    const btn = $('#a11yb'), panel = $('#a11y'), root = document.documentElement, KEY_A = 'llego-a11y';
+    if (!btn || !panel) return;
+    const guardar = () => { try { localStorage.setItem(KEY_A, JSON.stringify(['big', 'hc', 'calm'].filter(k => root.classList.contains(k)))); } catch { /* sin almacenamiento */ } };
+    const abrir = on => { panel.hidden = !on; btn.setAttribute('aria-expanded', String(on)); if (on) panel.querySelector('button[data-a11y]').focus(); };
+    btn.addEventListener('click', () => abrir(panel.hidden));
+    $('#a11yx').addEventListener('click', () => { abrir(false); btn.focus(); });
+    document.addEventListener('keydown', e => { if (e.key === 'Escape' && !panel.hidden) { abrir(false); btn.focus(); } });
+    document.addEventListener('click', e => { if (!panel.hidden && !panel.contains(e.target) && !btn.contains(e.target)) abrir(false); });
+    for (const b of panel.querySelectorAll('[data-a11y]')) {
+      b.setAttribute('aria-pressed', String(root.classList.contains(b.dataset.a11y)));
+      b.addEventListener('click', () => { const on = root.classList.toggle(b.dataset.a11y); b.setAttribute('aria-pressed', String(on)); guardar(); });
+    }
+    const leer = $('#a11yleer'), voz = window.speechSynthesis;
+    if (!voz || !window.SpeechSynthesisUtterance) { leer.hidden = true; return; }
+    const parar = () => { voz.cancel(); leer.setAttribute('aria-pressed', 'false'); leer.textContent = 'Escuchar esta página'; };
+    leer.addEventListener('click', () => {
+      if (voz.speaking) return parar();
+      const visible = el => el.offsetParent !== null && !el.closest('details:not([open]), [hidden], .sr, .acts');
+      const textos = [...$('#view').querySelectorAll('h1, h2, h3, p, .estado, .line li')].filter(visible).map(el => el.innerText.replace(/\s+/g, ' ').trim()).filter(Boolean);
+      const unicos = textos.filter((t, i) => !textos.slice(0, i).some(o => o.includes(t))).slice(0, 60);
+      if (!unicos.length) return;
+      const es = voz.getVoices().find(v => /^es[-_]CO/i.test(v.lang)) || voz.getVoices().find(v => /^es/i.test(v.lang));
+      unicos.forEach((t, i) => { const u = new SpeechSynthesisUtterance(t); u.lang = es ? es.lang : 'es-CO'; if (es) u.voice = es; u.rate = 0.95; if (i === unicos.length - 1) u.onend = parar; voz.speak(u); });
+      leer.setAttribute('aria-pressed', 'true'); leer.textContent = 'Detener la lectura';
+    });
+    window.addEventListener('hashchange', () => { if (voz.speaking) parar(); });
+  })();
   $('#loginform').addEventListener('submit', e => { e.preventDefault(); doLogin(e.target); });
   $('#logout').addEventListener('click', () => lock(''));
   if (getToken()) document.body.classList.remove('locked'); else $('#lusuario').focus();

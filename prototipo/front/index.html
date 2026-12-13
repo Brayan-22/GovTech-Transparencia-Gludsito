@@ -113,7 +113,7 @@ body[data-view]:not([data-view=inicio]) .links{display:none}
 .enarrow,.enter svg{display:none}
 /* un enlace de sección no se muestra si su sección no está en la página (bitácora sin API) */
 body:not(:has(#s-sigue)) .links [data-to=s-sigue],body:not(:has(#s-bitacora)) .links [data-to=s-bitacora],body:not(:has(#s-real)) .links [data-to=s-real]{display:none}
-@media(max-width:600px){.top{gap:8px}.logo{gap:6px}.logo svg{width:32px;height:32px}.logo .word{font-size:22px}.out{width:44px;padding:0;justify-content:center}.out .lbl{display:none}.ewide{display:none}.enarrow{display:inline}.enter svg{display:block;flex:none;margin-right:-4px}.enter{gap:4px;max-width:calc(100vw - 196px)}.enarrow{overflow:hidden;text-overflow:ellipsis}.seg{max-width:100%;flex-wrap:wrap}body[data-view]:not([data-view=inicio]) .role{display:none}.enter{white-space:nowrap;padding:0 12px;font-size:15px}.tourbtn .lbl{display:none}.tourbtn{padding:0 16px 0 8px}}
+@media(max-width:600px){.top{gap:8px}.logo{gap:6px}.logo svg{width:32px;height:32px}.logo .word{font-size:22px}.out{width:44px;padding:0;justify-content:center}.out .lbl{display:none}.ewide{display:none}.enarrow{display:inline}.enter svg{display:block;flex:none;margin-right:-4px}.enter{gap:4px;max-width:calc(100vw - 248px)}.enarrow{overflow:hidden;text-overflow:ellipsis}.seg{max-width:100%;flex-wrap:wrap}body[data-view]:not([data-view=inicio]) .role{display:none}.enter{white-space:nowrap;padding:0 12px;font-size:15px}.tourbtn .lbl{display:none}.tourbtn{padding:0 16px 0 8px}}
 
 /* secciones plegadas al final de la portada: cerradas por defecto; la navegación las abre */
 .fold{margin:0;border:0;border-top:1px solid var(--line);border-radius:0;padding:0}
@@ -537,10 +537,68 @@ ul.acts{list-style:none;margin:0;padding:0 12px 0 0;max-height:min(440px,60vh);o
 .downs summary{min-height:44px;display:flex;align-items:center;cursor:pointer;font-weight:700;color:var(--acc)}
 .downs code{font-family:ui-monospace,monospace;font-size:14px;background:var(--bg);padding:0 4px;border-radius:4px}
 @media(max-width:600px){.dl2{grid-template-columns:minmax(0,1fr)}.line>li{grid-template-columns:32px minmax(0,1fr);gap:0 10px}.line .mk{width:32px;height:32px}.line>li::before{left:14px;top:34px}}
+
+/* cadena visual de la bitácora: eslabones unidos, el cambiado en rojo, lo siguiente en duda */
+.estado{display:flex;gap:14px;align-items:center;padding:18px 20px;border-radius:var(--r);margin:0 0 20px}
+.estado.ok{background:var(--okbg)}.estado.bad{background:var(--badbg)}
+.estado>svg{flex:none}.estado.ok>svg{color:var(--ok)}.estado.bad>svg{color:var(--bad)}
+.estado b{display:block;font-family:var(--disp);font-weight:800;font-size:clamp(20px,2.6vw,24px);line-height:1.2}
+.estado.ok b{color:var(--ok)}.estado.bad b{color:var(--bad)}
+.estado span{display:block;font-size:16px;margin-top:2px}
+.estado.sm{padding:14px 16px;margin:4px 0 12px;align-items:flex-start}.estado.sm b{font-size:19px}
+.chainlbl{margin:0 0 4px}
+.links{list-style:none;margin:0 0 26px;padding:6px 4px 12px;display:flex;overflow-x:auto;scroll-snap-type:x proximity;scrollbar-width:thin;scrollbar-color:var(--line) transparent;border-radius:var(--rs)}
+.links>li{flex:0 0 auto;width:124px;scroll-snap-align:start;position:relative;display:grid;justify-items:center;align-content:start;text-align:center;gap:3px;padding:14px 8px 12px;margin-right:30px;border-radius:var(--r);background:var(--bg);border:3px solid var(--ok);font-size:14px;line-height:1.3}
+.links>li::after{content:"";position:absolute;right:-33px;top:50%;width:36px;height:14px;margin-top:-7px;border:3px solid var(--ok);border-radius:99px;box-sizing:border-box;z-index:-0}
+.links>li:last-child{margin-right:4px}.links>li:last-child::after{display:none}
+.links i{display:grid;place-items:center;width:40px;height:40px;border-radius:50%;background:var(--okbg);color:var(--ok)}
+.links b{font-family:var(--disp);font-weight:800;font-size:15px}
+.links span{color:var(--muted)}
+.links em{font-style:normal;font-weight:700;color:var(--bad);font-size:13px}
+.links .rot{border-color:var(--bad);background:var(--badbg);animation:romper .6s cubic-bezier(.2,.9,.3,1.2) both}
+.links .rot i{background:var(--bad);color:var(--bg)}
+.links .rot::after{border-color:var(--bad);border-style:dashed;width:20px;right:-26px}
+.links .duda{border-style:dashed;border-color:var(--line)}.links .duda i{background:var(--track);color:var(--muted)}.links .duda::after{border-color:var(--line)}
+.links .gap{border:0;background:none;width:auto;min-width:44px;padding:0 4px;align-content:center;color:var(--muted);font-weight:700}
+.links .gap::after{border-color:var(--line)}
+.links .sello{border-color:var(--acc);background:var(--soft)}.links .sello i{background:var(--acc);color:light-dark(#fff,#032f2d)}
+.links .sello.pend{border-style:dashed}.links .sello.pend i{background:var(--sun2);color:var(--ink)}
+.links .sello.bad{border-color:var(--bad);border-style:solid}.links .sello.bad i{background:var(--bad);color:var(--bg)}
+@keyframes romper{0%{transform:none}35%{transform:translateY(6px) rotate(-4deg)}100%{transform:translateY(3px) rotate(-2deg)}}
+.sstep{list-style:none;margin:8px 0 0;padding:0;display:grid;gap:12px}
+.sstep li{display:flex;gap:12px;align-items:center;font-size:17px;font-weight:600}
+.sstep i{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;flex:none;background:var(--bg);box-shadow:inset 0 0 0 3px var(--line);color:var(--muted)}
+.sstep .hecho i{background:var(--acc);box-shadow:none;color:light-dark(#fff,#032f2d)}
+.sstep small{font-weight:400;color:var(--muted);font-size:15px}
+details.tech{margin-top:22px;border-top:1px solid var(--line);padding-top:6px}
+details.tech summary{min-height:44px;display:flex;align-items:center;cursor:pointer;font-weight:700;color:var(--acc)}
+details.tech ul.acts{max-height:min(360px,50vh)}
+.vbox .links{margin:14px 0 6px}
+/* accesibilidad: un detalle discreto en la cabecera, no el foco */
+.skip{position:absolute;left:12px;top:-60px;z-index:60;background:var(--btn);color:#fff;padding:10px 16px;border-radius:99px;font-weight:700}
+.skip:focus{top:10px}
+.a11yb{display:inline-grid;place-items:center;flex:none;width:44px;height:44px;border-radius:50%;background:transparent;color:var(--muted);border:2px solid var(--line);cursor:pointer}
+.a11yb[aria-expanded=true]{color:var(--acc);border-color:var(--acc)}
+body[data-view]:not([data-view=inicio]) .top .a11yb{color:var(--onm);border-color:#ffffff40}
+.a11y{position:fixed;z-index:30;top:72px;right:max(5vw,16px);width:min(360px,calc(100vw - 32px));background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:var(--rl);padding:18px 18px 14px;box-shadow:0 18px 40px -12px #0006}
+.a11y h2{font-size:20px;margin:0 0 10px;padding-right:40px}
+.a11y .x{position:absolute;top:10px;right:10px}
+.a11yopts{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.a11yopts button{min-height:52px;border-radius:var(--rs);border:2px solid var(--line);background:var(--soft);color:var(--ink);font-weight:700;font-size:15px;cursor:pointer;display:flex;align-items:center;gap:8px;padding:8px 10px;text-align:start}
+.a11yopts button[aria-pressed=true]{border-color:var(--acc);background:var(--okbg);color:var(--ok)}
+.a11y p{font-size:15px;margin:12px 0 0}
+:root.big body{zoom:1.18}
+:root.hc{--muted:light-dark(#1f2d2b,#e8f3ef);--line:light-dark(#536460,#a9bfb8);--track:light-dark(#c9d6d1,#2f4a46)}
+:root.hc a,:root.hc .linkbtn{text-decoration:underline;text-decoration-thickness:2px}
+:root.hc :focus-visible{outline-width:4px}
+:root.calm *{animation:none!important;transition:none!important;scroll-behavior:auto!important}
+@media(max-width:600px){.links>li{width:112px;margin-right:26px}.links>li::after{right:-29px;width:32px}.a11y{top:64px}}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head>
 <body data-view="inicio" class="locked">
+<a class="skip" href="#view">Saltar al contenido</a>
+<script>try{for(const k of JSON.parse(localStorage.getItem("llego-a11y")||"[]"))document.documentElement.classList.add(k)}catch(e){}</script>
 <script>try{if(sessionStorage.getItem("llego-sesion"))document.body.classList.remove("locked")}catch(e){}</script>
 <div class="login" id="login" role="dialog" aria-modal="true" aria-labelledby="ltitle"><form class="lbox" id="loginform" autocomplete="on"><div class="lmark" id="lmark" role="img" aria-label="Llegó"><span class="lstatic"><svg width="56" height="56" viewBox="0 0 48 48" aria-hidden="true"><path class="mk1" d="M5 27C4 15 14 6 27 6c8 0 14 3 15 7 .6 2.4-1.6 3.6-4 2.6-2.6-1-5.6-1.6-8.6-1.4 3 1.2 5 3 5.4 4.8.4 2-1.8 2.8-3.6 1.6C27 17.6 22 17 18 19c-4 2-6.6 5.6-8 9.4-1.2 3.4-4.6 2.8-5-1.4z"/><path class="mk2" transform="rotate(180 24 24)" d="M5 27C4 15 14 6 27 6c8 0 14 3 15 7 .6 2.4-1.6 3.6-4 2.6-2.6-1-5.6-1.6-8.6-1.4 3 1.2 5 3 5.4 4.8.4 2-1.8 2.8-3.6 1.6C27 17.6 22 17 18 19c-4 2-6.6 5.6-8 9.4-1.2 3.4-4.6 2.8-5-1.4z"/><circle class="mk1" cx="23.5" cy="23.5" r="4.6"/></svg><span class="word"><span class="ch" style="--i:0" aria-hidden="true">L</span><span class="ch" style="--i:1" aria-hidden="true">l</span><span class="ch" style="--i:2" aria-hidden="true">e</span><span class="ch" style="--i:3" aria-hidden="true">g</span><span class="o" aria-hidden="true"><span class="ch-o">o</span><svg class="tilde" viewBox="0 0 10 10" aria-hidden="true"><path d="M2.5 9 6.5 1.5" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg></span></span></span></div><p class="lwhat">Registro único para que la ayuda tras el sismo llegue una sola vez, y a quien le toca.</p><h1 id="ltitle">Entrar a la demostración</h1><label>Usuario<input id="lusuario" name="usuario" autocomplete="username" autocapitalize="none" required></label><label>Clave<input id="lclave" name="clave" type="password" autocomplete="current-password" required></label><p class="lerr" id="loginerr" role="alert"></p><button class="btn" type="submit">Entrar</button><p class="lnote">Acceso de demostración para el jurado. Si no te dieron otro, usa el usuario <b>jurado</b> y la clave <b>Llego2026</b>.</p></form></div>
 <header class="top">
@@ -557,10 +615,15 @@ ul.acts{list-style:none;margin:0;padding:0 12px 0 0;max-height:min(440px,60vh);o
     <button data-act="jump" data-to="s-datos">Tus datos</button>
   </nav>
   <span class="role" id="role"></span>
+  <button class="a11yb" id="a11yb" type="button" aria-expanded="false" aria-controls="a11y" aria-label="Opciones de accesibilidad" title="Accesibilidad"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="4.5" r="2"/><path d="M4.5 8.5l7.5 1.5 7.5-1.5M12 10v5M8.5 21l3.5-6 3.5 6"/></svg></button>
   <button class="enter" id="enter" data-act="enter">Elegir perfil</button>
   <button class="out" id="logout" type="button" aria-label="Cerrar sesión"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h4M15 8l4 4-4 4M19 12H9"/></svg><span class="lbl">Cerrar sesión</span></button>
 </header>
-<main id="view"><section class="band deep"><div class="wrap"><h1>Cargando la información pública…</h1></div></section></main>
+<div class="a11y" id="a11y" hidden role="region" aria-labelledby="a11yt"><h2 id="a11yt">Accesibilidad</h2><button class="x" type="button" id="a11yx" aria-label="Cerrar accesibilidad"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+  <div class="a11yopts"><button type="button" data-a11y="big" aria-pressed="false">Letra más grande</button><button type="button" data-a11y="hc" aria-pressed="false">Más contraste</button><button type="button" data-a11y="calm" aria-pressed="false">Sin animaciones</button><button type="button" id="a11yleer" aria-pressed="false">Escuchar esta página</button></div>
+  <p>¿Es una persona sorda? El <a href="https://www.centroderelevo.gov.co" target="_blank" rel="noopener">Centro de Relevo</a> de MinTIC y Fenascol pone intérpretes de Lengua de Señas Colombiana gratis para llamar o hacer trámites.</p>
+  <p class="small muted">Se guarda en este celular. Todo funciona también con teclado y lector de pantalla.</p></div>
+<main id="view" tabindex="-1"><section class="band deep"><div class="wrap"><h1>Cargando la información pública…</h1></div></section></main>
 <footer class="foot"><div class="wrap">
   <p><b>Llegó</b> une a comerciantes, fuentes de apoyo, funcionarios y ciudadanía en un solo registro. Es un prototipo hecho en la GovTech Hackathon 2026 para el reto «Apoyos que se pueden seguir» de MinTIC.</p>
   <p>Todos los datos son ficticios: no es un registro oficial, no entrega apoyos ni envía mensajes reales. Lo que hagas en esta demo se guarda solo en este navegador.</p>
