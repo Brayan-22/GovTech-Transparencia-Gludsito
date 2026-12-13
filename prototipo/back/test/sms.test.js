@@ -196,7 +196,7 @@ test('tope por número y global: no envía, persiste el contador y sobrevive al 
   assert.equal(calls.length, 1);
   assert.equal(calls[0].url, 'https://sms.test/enviar');
   assert.equal(calls[0].o.headers.Authorization, 'Bearer TOK');
-  assert.deepEqual(JSON.parse(calls[0].o.body), { to: '3001112233', text: 'uno' });
+  assert.deepEqual(JSON.parse(calls[0].o.body), { to: '+573001112233', text: 'uno' });
   const a2 = await sms.enviar('3001112233', 'dos');
   assert.equal(a2.enviado, false); assert.equal(a2.motivo, 'tope_numero');
   await sms.enviar('3002223344', 'x'); await sms.enviar('3003334455', 'y');
@@ -247,6 +247,46 @@ test('enviarCodigo: un SMS y sesión lista para confirmar', async () => {
   assert.equal(calls.length, 1);
   assert.match(JSON.parse(calls[0].body).text, /4821/);
   assert.deepEqual(sms.presupuesto(), { usados: 1, maximo: 85, restantes: 84 });
+});
+
+test('e164: normaliza celulares colombianos y rechaza lo inválido', () => {
+  assert.equal(SMS.e164('3001234567'), '+573001234567');
+  assert.equal(SMS.e164('573001234567'), '+573001234567');
+  assert.equal(SMS.e164('+57 300 123 4567'), '+573001234567');
+  assert.equal(SMS.e164('+573001234567'), '+573001234567');
+  assert.equal(SMS.e164('12345'), '');
+  assert.equal(SMS.e164(''), '');
+  assert.equal(SMS.e164(undefined), '');
+});
+
+const PLANTILLA_IR = '{"to":"{to}","from":"+573046737700","channel":"sms","message":"{text}"}';
+
+test('enviarCodigo: el «to» es E.164 y el cuerpo con la plantilla de InfiniReach es JSON válido', async () => {
+  const calls = [];
+  const sms = SMS.createSms({ store: S.createStore(), env: { SMS_SECRET: 's', SMS_PROVIDER: 'infinireach', SMS_SEND_URL: 'https://sms.test/e', SMS_API_TOKEN: 'T', SMS_SEND_BODY: PLANTILLA_IR, SMS_BUDGET_FILE: tmpBudget() }, fetchImpl: async (u, o) => { calls.push(o); return { ok: true }; } });
+  for (const n of ['3001234567', '573001234567', '+573001234567']) await sms.enviarCodigo(n, '4821', { uid: 'U0001', entregaId: 'E1', ciudad: 'Cali' });
+  assert.equal(calls.length, 3);
+  for (const c of calls) {
+    const j = JSON.parse(c.body);
+    assert.equal(j.to, '+573001234567'); assert.equal(j.from, '+573046737700'); assert.equal(j.channel, 'sms');
+    assert.match(j.message, /4821/);
+  }
+  const mala = await sms.enviarCodigo('12345', '4821', { uid: 'U0001' });
+  assert.deepEqual([mala.enviado, mala.motivo], [false, 'numero_invalido']);
+  assert.equal(calls.length, 3);
+});
+
+test('flujo cruzado: código enviado a 3001234567 se confirma desde +573001234567', async () => {
+  const st = S.createStore();
+  const sms = SMS.createSms({ store: st, env: { SMS_SECRET: 's', SMS_BUDGET_FILE: tmpBudget() } });
+  const flujo = async (de, t) => (await sms.procesar({ de, texto: t })).respuesta;
+  await flujo(TEL(7), 'HOLA'); await flujo(TEL(7), '1');
+  await flujo(TEL(7), '3101234570, Ana Ruiz, 1'); await flujo(TEL(7), 'flores, 1');
+  const e = await S.entregar(st, { cedula: '3101234570', tipo: 'Kit de mercancía', fuente: 'Alcaldía de Manizales' }, true);
+  assert.ok(e.id, JSON.stringify(e));
+  const uid = st.ridToUid[st.deliveries.find(d => d.id === e.id).rid];
+  await sms.enviarCodigo('3001234567', e.codigo_demo, { uid, entregaId: e.id, ciudad: 'Manizales' });
+  assert.match(await flujo('+573001234567', e.codigo_demo), new RegExp(`Confirmada entrega ${e.constancia}`));
 });
 
 // Rutas HTTP con el servidor real (proveedor simulado: nada sale).
