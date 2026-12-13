@@ -64,22 +64,37 @@ test('inscripción corta en 4 respuestas y queda en el registro', async () => {
   assert.equal(r4.enviado, false); // simulado: no envía ni gasta
 });
 
-test('cédula duplicada o parecida: responde el seguimiento sin duplicar', async () => {
+test('cédula ajena (existente o parecida): sin seguimiento, ESTADO ni NO sobre esa persona', async () => {
   const st = S.createStore();
   const sms = SMS.createSms({ store: st, env: { SMS_SECRET: 's', SMS_BUDGET_FILE: tmpBudget() } });
-  const n0 = st.records.length;
+  const n0 = st.records.length, disp0 = st.deliveries.filter(d => d.confirm === 'disputa').length;
   const ced = st.records[0].id;
-  await sms.procesar({ de: TEL(2), texto: 'HOLA' });
-  await sms.procesar({ de: TEL(2), texto: '1' });
-  const r = await sms.procesar({ de: TEL(2), texto: `${ced}, Otro Nombre, 1` });
-  assert.match(r.respuesta, /Ya esta registrado\. Seguimiento LG-/); corta(r);
-  assert.equal(st.records.length, n0);
-  const parecida = C.typoId(C.rng(7), ced);
-  await sms.procesar({ de: TEL(3), texto: 'HOLA' });
-  await sms.procesar({ de: TEL(3), texto: '1' });
-  const r2 = await sms.procesar({ de: TEL(3), texto: `${parecida}, Otro Nombre, 1` });
-  assert.match(r2.respuesta, /Ya esta registrado/);
-  assert.equal(st.records.length, n0);
+  const flujo = (t, tel) => sms.procesar({ de: tel, texto: t });
+  for (const [tel, c] of [[TEL(2), ced], [TEL(3), C.typoId(C.rng(7), ced)]]) {
+    await flujo('HOLA', tel); await flujo('1', tel);
+    const r = await flujo(`${c}, Otro Nombre, 1`, tel);
+    assert.match(r.respuesta, /ya esta inscrita/); corta(r);
+    assert.doesNotMatch(r.respuesta, /LG-/);
+    assert.equal(st.records.length, n0);
+    // La sesión se borró: ESTADO o NO vuelven a pedir consentimiento, no tocan a la persona.
+    assert.match((await flujo('ESTADO', tel)).respuesta, /Autoriza/);
+    assert.match((await flujo('NO', tel)).respuesta, /Autoriza|autorizacion/);
+  }
+  assert.equal(st.deliveries.filter(d => d.confirm === 'disputa').length, disp0);
+});
+
+test('cédula propia: quien inscribió vuelve a ver su seguimiento; otro número no', async () => {
+  const st = S.createStore();
+  const sms = SMS.createSms({ store: st, env: { SMS_SECRET: 's', SMS_BUDGET_FILE: tmpBudget() } });
+  // Simulador: sin deduplicación, así se puede repetir «1».
+  const flujo = async (t, tel = 'SIM-dueno') => (await sms.procesar({ de: tel, texto: t, simular: true })).respuesta;
+  await flujo('HOLA'); await flujo('1'); await flujo('3109990001, Luis Gomez, 2');
+  await flujo('jugos, 2');
+  await flujo('BAJA'); await flujo('INICIO'); await flujo('1');
+  const r = await flujo('3109990001, Luis Gomez, 2');
+  assert.match(r, /Ya esta registrado\. Seguimiento LG-/); corta({ respuesta: r });
+  await flujo('HOLA', 'SIM-otro'); await flujo('1', 'SIM-otro');
+  assert.match(await flujo('3109990001, Luis Gomez, 2', 'SIM-otro'), /ya esta inscrita/);
 });
 
 test('ESTADO, REPORTAR, AYUDA y BAJA (con reingreso por HOLA)', async () => {
@@ -119,6 +134,49 @@ test('idempotencia: el mismo id no se procesa dos veces', async () => {
   assert.equal(r2.duplicado, true);
 });
 
+test('simulador: sesiones separadas por id completo y de los números reales', async () => {
+  const sms = nuevoSms();
+  const sim = (de, texto) => sms.procesar({ de, texto, simular: true });
+  assert.match((await sim('SIM-Wabcdefg', 'HOLA')).respuesta, /Autoriza/);
+  assert.match((await sim('SIM-', 'HOLA')).respuesta, /Autoriza/);
+  assert.equal((await sim('', 'HOLA')).respuesta, '');
+  // Mismos dígitos, ids distintos: no comparten sesión.
+  await sim('SIM-Wa1b2', 'HOLA'); await sim('SIM-Wa1b2', '1');
+  assert.match((await sim('SIM-Wx1y2z', 'HOLA')).respuesta, /Autoriza/);
+  assert.match((await sim('SIM-Wa1b2', 'AYUDA')).respuesta, /Envie: cedula|No entendi|Revise/);
+  // Un id simulado numérico no toca la sesión del teléfono real.
+  await sms.procesar({ de: '3001234567', texto: 'HOLA' });
+  assert.match((await sim('3001234567', 'HOLA')).respuesta, /Autoriza/);
+  assert.match((await sms.procesar({ de: '3001234567', texto: 'AYUDA' })).respuesta, /Autoriza/);
+});
+
+test('simulador: repetir ESTADO responde siempre; real sin id solo ignora dentro de la ventana', async () => {
+  const sms = nuevoSms();
+  const sim = t => sms.procesar({ de: 'SIM-abc', texto: t, simular: true });
+  await sim('HOLA'); await sim('1'); await sim('3109990002, Ana Ruiz, 1'); await sim('flores, 1');
+  assert.match((await sim('ESTADO')).respuesta, /Aun no tiene apoyos/);
+  assert.match((await sim('ESTADO')).respuesta, /Aun no tiene apoyos/);
+  const r1 = await sms.procesar({ de: TEL(30), texto: 'HOLA' });
+  const r2 = await sms.procesar({ de: TEL(30), texto: 'HOLA' });
+  assert.match(r1.respuesta, /Autoriza/);
+  assert.equal(r2.duplicado, true);
+  const mockNow = Date.now; Date.now = () => mockNow() + 3 * 60 * 1000;
+  try { assert.match((await sms.procesar({ de: TEL(30), texto: 'HOLA' })).respuesta, /Autoriza|Envie/); } finally { Date.now = mockNow; }
+});
+
+test('venta: «arepas» y luego «1» completa la inscripción', async () => {
+  const st = S.createStore();
+  const sms = SMS.createSms({ store: st, env: { SMS_SECRET: 's', SMS_BUDGET_FILE: tmpBudget() } });
+  const flujo = async t => (await sms.procesar({ de: TEL(31), texto: t, simular: true })).respuesta;
+  const n0 = st.records.length;
+  await flujo('HOLA'); await flujo('1'); await flujo('3109990003, Rosa Perez, 3');
+  assert.match(await flujo('arepas'), /Que le paso/);
+  assert.match(await flujo('1'), /Listo\. Seguimiento LG-/);
+  assert.equal(st.records.length, n0 + 1);
+  const rec = st.records[st.records.length - 1];
+  assert.equal(rec.damage, 'Perdí el puesto o local');
+});
+
 test('límite de 20 entrantes por hora por número', async () => {
   const sms = nuevoSms();
   let ultimo;
@@ -154,6 +212,31 @@ test('tope por número y global: no envía, persiste el contador y sobrevive al 
   assert.match(r.respuesta, /Autoriza/);
   assert.equal(r.enviado, false);
   assert.equal(r.motivo, 'presupuesto_global');
+});
+
+test('cuota: se reserva antes del fetch y no se devuelve si el envío falla', async () => {
+  const file = tmpBudget();
+  const env = { SMS_SECRET: 's', SMS_PROVIDER: 'infinireach', SMS_SEND_URL: 'https://sms.test/e', SMS_API_TOKEN: 'T', SMS_BUDGET_FILE: file };
+  const sms = SMS.createSms({ store: S.createStore(), env, fetchImpl: async () => { throw new Error('timeout'); } });
+  const e = await sms.enviar('3001112233', 'uno');
+  assert.equal(e.enviado, false);
+  assert.equal(sms.presupuesto().usados, 1);
+  assert.equal(JSON.parse(fs.readFileSync(file, 'utf8')).usados, 1);
+  const sms5 = SMS.createSms({ store: S.createStore(), env: { ...env, SMS_BUDGET_FILE: tmpBudget() }, fetchImpl: async () => ({ ok: false, status: 503 }) });
+  await sms5.enviar('3001112233', 'uno');
+  assert.equal(sms5.presupuesto().usados, 1);
+});
+
+test('clientIp: cf-connecting-ip solo con CONFIAR_CF_IP=1', () => {
+  const L = require('../src/login.js');
+  const req = { headers: { 'cf-connecting-ip': '198.51.100.7', 'x-forwarded-for': 'falso, 8.8.8.8' }, socket: { remoteAddress: '10.0.0.1' } };
+  const antes = process.env.CONFIAR_CF_IP;
+  try {
+    delete process.env.CONFIAR_CF_IP;
+    assert.equal(L.clientIp(req), '8.8.8.8');
+    process.env.CONFIAR_CF_IP = '1';
+    assert.equal(L.clientIp(req), '198.51.100.7');
+  } finally { if (antes === undefined) delete process.env.CONFIAR_CF_IP; else process.env.CONFIAR_CF_IP = antes; }
 });
 
 test('enviarCodigo: un SMS y sesión lista para confirmar', async () => {

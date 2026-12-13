@@ -10,6 +10,8 @@ const S = require('./store.js');
 const SESION_MS = 30 * 60 * 1000;
 const MAX_ENTRANTES_HORA = 20;
 const MAX_SIMULADO_HORA = 30;
+// Ventana de deduplicación para mensajes reales sin id (reintentos del proveedor).
+const DEDUP_MS = 2 * 60 * 1000;
 
 // Límites de gasto: el plan de prueba permite 100 mensajes en total.
 const num = (v, d) => { const n = Number(v); return Number.isFinite(n) ? n : d; };
@@ -93,6 +95,7 @@ const DANO_SMS = { 1: 'Perdí el puesto o local', 2: 'Perdí la mercancía', 3: 
 const M = {
   consent: 'Llego (prototipo, datos ficticios). Autoriza usar sus datos (Ley 1581)? 1 Si 2 No',
   datos: 'Envie: cedula, nombre, ciudad (1 Manizales 2 Pereira 3 Cali). Ej: 9001234567, Rosa Perez, 3',
+  dupAjena: 'Esa cedula (o una muy parecida) ya esta inscrita. Consulte desde el numero con que se inscribio o en un punto de entrega.',
   datosMal: 'Revise: cedula (solo numeros), nombre y ciudad 1, 2 o 3. Ej: 9001234567, Rosa Perez, 3',
   venta: 'Que vende y que le paso? Ej: arepas, 1 (1 puesto 2 mercancia 3 ambos)',
   danoMal: 'Que le paso con el sismo? 1 puesto 2 mercancia 3 ambos',
@@ -132,16 +135,24 @@ function createSms({ store: st, env, fetchImpl } = {}) {
   const sesiones = new Map(); // hmac(secret, numero) -> { estado, expira, uid, ciudad, draft, entrega, numeroCif }
   const bajas = new Set(); // hashes que pidieron BAJA: no se les responde
   const entrantes = new Map(); // hash -> [ts] de la última hora
-  const procesados = new Set(); // ids de mensajes ya atendidos
+  const procesados = new Map(); // clave de mensaje real (id, o numero|texto sin id) -> ts de cuando se atendió
+  const duenos = new Map(); // uid -> Set de hashes de sesión que inscribieron a esa persona o recibieron su código
   const simulado = new Map(); // clientId -> [ts] de la última hora
   let debugN = 0;
 
-  const hmacNum = numero => crypto.createHmac('sha256', cfg.secreto).update(C.digits(numero)).digest('hex');
+  const hmacClave = clave => crypto.createHmac('sha256', cfg.secreto).update(clave).digest('hex');
+  const hmacNum = numero => hmacClave(C.digits(numero));
+  const hacerDueno = (uid, h) => { if (!uid) return; if (!duenos.has(uid)) duenos.set(uid, new Set()); duenos.get(uid).add(h); };
+  const esDueno = (uid, h) => !!(duenos.get(uid) && duenos.get(uid).has(h));
   const sesionDe = h => { const s = sesiones.get(h); if (s && s.expira <= Date.now()) { sesiones.delete(h); return null; } return s || null; };
   const guardar = () => { try { guardarPresupuesto(cfg, b); } catch (e) { console.error('SMS: no se pudo guardar el presupuesto:', e.message); } };
   const podar = () => { // limpieza perezosa para no crecer sin cota
     if (sesiones.size > 2000) for (const [h, s] of sesiones) if (s.expira <= Date.now()) sesiones.delete(h);
-    if (procesados.size > 3000) { let n = 0; for (const v of procesados) { procesados.delete(v); if (++n >= 1000) break; } }
+    if (procesados.size > 3000) { // primero lo vencido; si sigue grande, los más antiguos (el Map conserva el orden de inserción)
+      const ahora = Date.now();
+      for (const [k, t] of procesados) if (k.startsWith('msg|') && ahora - t > DEDUP_MS) procesados.delete(k);
+      let n = 0; for (const k of procesados.keys()) { if (procesados.size <= 2000 || ++n > 1000) break; procesados.delete(k); }
+    }
   };
 
   // Un envío HTTP genérico para los dos proveedores reales; solo difiere la plantilla.
@@ -155,13 +166,16 @@ function createSms({ store: st, env, fetchImpl } = {}) {
     if (!cfg.sendUrl || !cfg.apiToken) { console.log('SMS: falta SMS_SEND_URL o SMS_API_TOKEN. No se envía.'); return { enviado: false, motivo: 'sin_config' }; }
     const plantilla = cfg.sendBody || CUERPO_DEFECTO[cfg.proveedor] || CUERPO_DEFECTO.infinireach;
     const body = plantilla.split('{to}').join(jsonEsc(numero)).split('{text}').join(jsonEsc(msg));
+    // Reserva ANTES del fetch: un timeout o un 5xx pueden haber enviado y cobrado el SMS, y varios
+    // envíos simultáneos pasarían el chequeo antes de que alguno sume. No se devuelve si falla: es
+    // conservador a propósito, porque el tope de 100 es duro.
+    b.usados++;
+    b.porNumero[h] = (b.porNumero[h] || 0) + 1;
+    guardar();
     try {
       const auth = cfg.sendAuthPrefix ? cfg.sendAuthPrefix + ' ' + cfg.apiToken : cfg.apiToken;
       const r = await fetchFn(cfg.sendUrl, { method: 'POST', headers: { [cfg.sendAuthHeader]: auth, 'Content-Type': 'application/json' }, body, signal: AbortSignal.timeout(8000) });
       if (!r.ok) { console.log(`SMS: el proveedor respondió ${r.status}. No se reintenta.`); return { enviado: false, motivo: 'error_envio' }; }
-      b.usados++;
-      b.porNumero[h] = (b.porNumero[h] || 0) + 1;
-      guardar();
       return { enviado: true };
     } catch (e) { console.log(`SMS: fallo de red (${e.name}). No se reintenta.`); return { enviado: false, motivo: 'error_red' }; }
   }
@@ -200,19 +214,25 @@ function createSms({ store: st, env, fetchImpl } = {}) {
       const r = C.lookup(st.persons, ced);
       if (r.kind === 'found' || r.kind === 'near') {
         const p = r.kind === 'found' ? r.person : r.candidates[0];
+        // Sin autenticación, solo quien inscribió a la persona (o recibió su código) sigue su apoyo.
+        if (!esDueno(p.uid, h)) return { respuesta: M.dupAjena, borrar: true };
         return { respuesta: M.dup('LG-' + p.uid.slice(1)), nueva: { ...s, estado: 'registrado', uid: p.uid, ciudad: p.city, draft: {} } };
       }
       return { respuesta: M.venta, nueva: { ...s, estado: 'venta', draft: { id: ced, name: nombre, city: ciudad } } };
     }
     if (s.estado === 'venta') {
       const [actRaw, danoRaw] = texto.split(',').map(x => x.trim());
-      const actividad = actRaw || (s.draft && s.draft.activity) || '';
-      const dano = danoDe(danoRaw || '');
+      // Si ya hay actividad guardada y no trae coma, todo el texto es el daño.
+      const soloDano = !!(s.draft && s.draft.activity) && !texto.includes(',');
+      const actividad = soloDano ? s.draft.activity : (actRaw || (s.draft && s.draft.activity) || '');
+      const dano = danoDe(soloDano ? texto : (danoRaw || ''));
       if (!actividad) return { respuesta: M.venta };
       if (!dano) return { respuesta: M.danoMal, nueva: { ...s, draft: { ...s.draft, activity: actividad } } };
       const d = s.draft || {};
       const r = S.inscribir(st, { id: d.id, name: d.name, city: d.city, activity: actividad, damage: dano, channel: 'Inscripción por SMS' });
       if (r.error) return { respuesta: M.datosMal, nueva: { ...s, estado: 'datos', draft: {} } };
+      if (r.duplicado && !esDueno(r.uid, h)) return { respuesta: M.dupAjena, borrar: true };
+      if (!r.duplicado) hacerDueno(r.uid, h);
       return { respuesta: r.duplicado ? M.dup(r.seguimiento) : M.listo(r.seguimiento), nueva: { ...s, estado: 'registrado', uid: r.uid, ciudad: d.city, draft: {} } };
     }
     // registrado: comandos cortos, código de 4 dígitos o NO
@@ -250,13 +270,25 @@ function createSms({ store: st, env, fetchImpl } = {}) {
   // Entrada única: procesa un mensaje y (salvo simular) envía la respuesta por el proveedor.
   async function procesar({ de, texto, id, simular } = {}) {
     podar();
-    const numero = C.digits(de);
     const msg = String(texto || '').trim();
+    // El simulador tiene su propio espacio de sesiones («sim|» + id completo, sin pasar por digits),
+    // separado de los números reales.
+    const claveSim = simular ? String(de || '').trim() : '';
+    const numero = simular ? claveSim : C.digits(de);
     if (!numero || !msg) return { respuesta: '', enviado: false, motivo: 'vacio' };
-    const h = hmacNum(numero);
-    const mid = id || crypto.createHash('sha256').update(`${numero}|${msg}|${Math.floor(Date.now() / 3600000)}`).digest('hex');
-    if (procesados.has(mid)) return { respuesta: '', enviado: false, duplicado: true };
-    procesados.add(mid);
+    const h = simular ? hmacClave('sim|' + claveSim) : hmacNum(numero);
+    if (!simular) { // el simulador no tiene reintentos del proveedor: no se deduplica
+      const ahora = Date.now();
+      if (id) {
+        if (procesados.has('id|' + id)) return { respuesta: '', enviado: false, duplicado: true };
+        procesados.set('id|' + id, ahora);
+      } else {
+        const k = `msg|${numero}|${msg}`;
+        const t = procesados.get(k);
+        if (t && ahora - t < DEDUP_MS) return { respuesta: '', enviado: false, duplicado: true };
+        procesados.delete(k); procesados.set(k, ahora);
+      }
+    }
     const hora = Date.now() - 3600e3;
     const ts = (entrantes.get(h) || []).filter(x => x > hora);
     if (ts.length >= MAX_ENTRANTES_HORA) return { respuesta: '', enviado: false, motivo: 'limite_entrantes' };
@@ -280,6 +312,7 @@ function createSms({ store: st, env, fetchImpl } = {}) {
   // El único saliente que no responde a un mensaje: el código LLEGÓ al registrar una entrega.
   async function enviarCodigo(numero, otp, { uid, entregaId, ciudad } = {}) {
     const h = hmacNum(C.digits(numero));
+    hacerDueno(uid, h);
     const s = sesionDe(h) || {};
     sesiones.set(h, { ...s, estado: 'registrado', uid: uid || s.uid, ciudad: ciudad || s.ciudad, entrega: entregaId, expira: Date.now() + SESION_MS, numeroCif: s.numeroCif || cifrarTel(cfg.secreto, numero) });
     return enviar(C.digits(numero), M.codigo(otp), h);

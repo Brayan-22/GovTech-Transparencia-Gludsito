@@ -289,7 +289,7 @@ La sesión dura 30 minutos sin actividad. Su clave es el HMAC del número, no el
 | Cualquier texto sin sesión | Pide autorización de datos | Ninguna |
 | `1` | Acepta y pide cédula, nombre y ciudad | Ninguna |
 | `2` | Rechaza y borra la sesión | Ninguna |
-| `cédula, nombre, ciudad` | Busca duplicados y sigue la inscripción | `C.lookup` en core.js |
+| `cédula, nombre, ciudad` | Busca duplicados y sigue la inscripción. Si la cédula (o una parecida) ya está inscrita desde otro número, no da seguimiento y borra la sesión | `C.lookup` en core.js |
 | `actividad, daño` | Crea el registro y devuelve LG-xxxx | `inscribir` |
 | `ESTADO` | Cuenta apoyos, confirmados y pendientes | Lee `st.deliveries` directo |
 | `REPORTAR texto` | Abre un reporte anónimo | `reportar` |
@@ -308,7 +308,7 @@ El plan de prueba permite 100 mensajes en total. El código defiende esa cuota e
 - **Flujo corto:** cuatro respuestas por inscripción y comandos de una palabra. Ningún saliente sale sin ser respuesta, salvo el código LLEGÓ de una entrega registrada con teléfono, que es un solo SMS.
 - **Un solo segmento:** cada respuesta se normaliza con `gsm7()` y se recorta a 160 caracteres. Sin tildes, sin ñ y sin emojis, para que no se parta en dos mensajes.
 
-Agotado el presupuesto o el tope, no se envía nada, queda un aviso en el log y el webhook igual responde 200. El simulador web nunca descuenta cuota, aunque sí tiene su propio límite de 30 mensajes por hora y navegador.
+La cuota se reserva antes de llamar al proveedor y no se devuelve si el envío falla: un timeout o un 5xx pueden haber cobrado el SMS. Agotado el presupuesto o el tope, no se envía nada, queda un aviso en el log y el webhook igual responde 200. El simulador web nunca descuenta cuota, aunque sí tiene su propio límite de 30 mensajes por hora y navegador.
 
 ### Seguridad y privacidad
 
@@ -316,7 +316,7 @@ Agotado el presupuesto o el tope, no se envía nada, queda un aviso en el log y 
 - **Números protegidos:** la sesión y los topes usan HMAC del número. El número solo se guarda cifrado con AES-256-GCM dentro de la sesión, cuando hace falta para enviar el código, y nunca en claro en logs, bitácora ni eventos.
 - **Consentimiento:** el primer mensaje avisa que es un prototipo con datos ficticios y pide autorización según la Ley 1581. Sin un sí no se inscribe a nadie.
 - **Frecuencia:** máximo 20 mensajes entrantes por hora y número. Los reportes por SMS heredan el límite del store, tres por día.
-- **Idempotencia:** un mensaje con un id ya procesado se ignora. Sin id, se usa el hash de número, texto y hora.
+- **Idempotencia:** un mensaje real con un id ya procesado se ignora. Sin id, se ignora el mismo texto del mismo número solo dentro de una ventana de 2 minutos. El simulador web no se deduplica.
 - **BAJA:** borra la sesión y el sistema deja de responder a ese número hasta que escriba HOLA o INICIO.
 
 ### Cómo probarlo
@@ -358,6 +358,7 @@ Responde `{usados, maximo, restantes}`. Sin sesión responde 401.
 | `SMS_BUDGET_FILE` | Archivo del contador | `data/sms-budget.json` |
 | `SMS_MAX_PER_NUMBER` | Tope de salientes por número | `12` |
 | `SMS_DEBUG_PAYLOAD` | Registrar los primeros 5 webhooks sin secretos | `0` |
+| `CONFIAR_CF_IP` | `1` = usar `CF-Connecting-IP` como IP del visitante (solo tras el túnel de Cloudflare; no definir en AWS) | Vacío (`1` en docker-compose) |
 | `TUNNEL_TOKEN` | Token del túnel de Cloudflare | Vacío |
 
 ### Limitaciones y camino a producción
