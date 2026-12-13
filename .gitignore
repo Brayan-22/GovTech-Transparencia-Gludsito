@@ -14,6 +14,9 @@ docs/hackathon-brief.md
 !.env.example
 !*.env.example
 
+# Contador de SMS salientes (prototipo/back/data/). No va al repo; datos-reales.json sí.
+prototipo/back/data/sms-budget.json*
+
 # Video del entregable (Remotion)
 node_modules/
 video/out/

@@ -25,10 +25,13 @@ const iguales = (a, b) => {
   return crypto.timingSafeEqual(ha, hb);
 };
 
-// IP real del visitante: CloudFront manda «cloudfront-viewer-address» (IP:puerto, IPv6 como [ip]:puerto
-// o ip:puerto con varios «:»). x-forwarded-for lo puede falsificar el cliente: se usa el ÚLTIMO valor.
+// IP real del visitante: el túnel Cloudflare manda «cf-connecting-ip»; CloudFront manda
+// «cloudfront-viewer-address» (IP:puerto, IPv6 como [ip]:puerto o ip:puerto con varios «:»).
+// x-forwarded-for lo puede falsificar el cliente: se usa el ÚLTIMO valor.
 function clientIp(req) {
   const h = req.headers || {};
+  const cfc = String(h['cf-connecting-ip'] || '').trim();
+  if (cfc) return cfc.split(',')[0].trim();
   const cf = String(h['cloudfront-viewer-address'] || '').trim();
   if (cf) {
     const br = cf.match(/^\[([^\]]+)\](?::\d+)?$/);

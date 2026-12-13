@@ -9,6 +9,8 @@
   const KEY = 'llego-demo-v4';
   const SEED = 2026;
   const DEMO_ID = '9001234567';
+  // Número real del canal SMS (se llena al contratarlo; vacío = solo simulador web).
+  const SMS_REAL = '';
   const $ = s => document.querySelector(s);
   // ---------- acceso temporal de demostración ----------
   const TOKEN_KEY = 'llego-sesion';
@@ -595,6 +597,7 @@
         <h1>Se inscribe y sigue su apoyo desde el chat que ya usa</h1>
         <p class="lead">No instala nada ni crea contraseñas. Si no tiene datos en el celular, el mismo menú funciona por mensaje de texto.</p>
         <div class="seg" role="group" aria-label="Canal"><button data-act="channel" data-ch="wa" aria-pressed="${!sms}">WhatsApp</button><button data-act="channel" data-ch="sms" aria-pressed="${sms}">SMS, sin datos</button></div>
+        ${sms ? `<p class="muted small" style="margin:8px 0 0">${SMS_REAL ? `Prueba real opcional: escriba HOLA al ${esc(SMS_REAL)}. Los mensajes son limitados.` : 'Prueba real opcional: los mensajes son limitados.'}</p>` : ''}
       </div>
       <div class="phonebox">
         <div class="phone ${sms ? 'sms' : ''}"><div class="screen">
@@ -654,6 +657,7 @@
   }
   function quick() {
     const st = S.chat.stage, d = S.chat.draft || {};
+    if (S.chat.channel === 'sms' && API.ok) return [['HOLA', 'HOLA'], ['ESTADO', 'ESTADO'], ['AYUDA', 'AYUDA']];
     if (st === 'new') return [['Hola', 'Hola']];
     if (st === 'consent') return [['Sí, autorizo', '1'], ['No', '2']];
     if (st === 'menu') return [['Inscribirme', '1'], ['¿En qué va mi apoyo?', '2'], ['Mi constancia', '3'], ['Reportar algo raro', '4'], ['Inscribir a un compañero', '5'], ...(pendingMine() ? [['Esto no me llegó', '6']] : [])];
@@ -685,11 +689,39 @@
     render();
     const n = $('#chatin'); if (n) { n.value = val; if (had) n.focus({ preventScroll: true }); }
   }
+  // Simulador web del canal SMS: cada navegador tiene su sesión en el backend (siempre
+  // en modo simulado, sin gastar cuota). Si la API falla, se conserva la simulación local.
+  function simId() {
+    try {
+      let id = sessionStorage.getItem('llego-sim');
+      if (!id) { id = 'W' + Math.random().toString(36).slice(2, 10); sessionStorage.setItem('llego-sim', id); }
+      return id;
+    } catch { return 'W' + Date.now().toString(36); }
+  }
+  async function saySms(text) {
+    try {
+      const r = await apiFetch('api/sms/simulado', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ de: simId(), texto: text }) });
+      if (!r.ok) return false;
+      const j = await r.json();
+      if (!j || typeof j.respuesta !== 'string') return false;
+      if (j.respuesta) bot(j.respuesta);
+      return true;
+    } catch { return false; }
+  }
   function say(raw, voiced) {
     const text = String(raw || '').trim();
     if (!text) return;
     endTyping();
     S.chat.msgs.push({ from: 'me', text, voice: !!voiced, photo: S.chat.stage === 'reg_photo' && /foto/i.test(text), ts: Date.now() });
+    if (S.chat.channel === 'sms' && API.ok && !voiced) {
+      const n0 = S.chat.msgs.length;
+      touch(); render();
+      if (!noMotion()) typing = { from: n0, timer: setTimeout(() => { typing = null; }, 9000) };
+      render();
+      saySms(text).then(ok => { if (typing) { clearTimeout(typing.timer); typing = null; } if (!ok) respond(text); touch(); render(); });
+      const inp = $('#chatin'); if (inp && matchMedia('(min-width: 900px)').matches) inp.focus({ preventScroll: true });
+      return;
+    }
     const n0 = S.chat.msgs.length;
     respond(text);
     if (S.chat.msgs.length > n0 && !noMotion()) typing = { from: n0, timer: setTimeout(endTyping, 600 + Math.random() * 300) };

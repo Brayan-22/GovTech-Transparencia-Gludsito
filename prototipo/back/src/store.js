@@ -167,6 +167,29 @@ function disputar(st, id) {
   return { id: del.id, estado: 'en_disputa' };
 }
 
+// Inscripción por un canal (SMS): crea el registro, lo cruza con lo que hay y devuelve
+// el seguimiento LG-…. Si la cédula ya existe o es muy parecida, no duplica.
+function inscribir(st, { id, name, city, zone, activity, damage, channel }) {
+  const ced = C.digits(id);
+  const nombre = String(name || '').trim().slice(0, 120);
+  const ciudad = C.CITIES.includes(city) ? city : '';
+  if (!ced || ced.length < 6 || !nombre || !ciudad) return { error: 'Faltan la cédula, el nombre o la ciudad.', status: 400 };
+  const r = C.lookup(st.persons, ced);
+  if (r.kind === 'found' || r.kind === 'near') {
+    const p = r.kind === 'found' ? r.person : r.candidates[0];
+    return { duplicado: true, posible: r.kind === 'near', seguimiento: 'LG-' + p.uid.slice(1), uid: p.uid };
+  }
+  st.seqSms = (st.seqSms || 0) + 1;
+  const rec = { rid: `R-sms-${st.seqSms}-${Date.now().toString(36)}`, source: channel || 'Inscripción por SMS', id: ced, name: nombre, city: ciudad, zone: C.ZONES[ciudad].includes(zone) ? zone : C.ZONES[ciudad][0], activity: String(activity || '').trim().slice(0, 80) || 'Comercio', damage: C.DAMAGE.includes(damage) ? damage : C.DAMAGE[0] };
+  st.records.push(rec);
+  refresh(st);
+  const uid = st.ridToUid[rec.rid];
+  const p = st.persons.find(x => x.uid === uid);
+  emitir(st, { tipo: 'inscripcion', ciudad, lugar: rec.zone, persona: uid });
+  st.bit.agregar('inscripcion', { ciudad, canal: rec.source });
+  return { seguimiento: 'LG-' + uid.slice(1), uid, nueva_persona: p ? p.records.length === 1 : true };
+}
+
 const ESTADO = d => (d.status === 'anulada' ? 'anulada' : d.confirm === 'si' ? 'confirmada' : d.confirm === 'disputa' ? 'en_disputa' : 'sin_confirmar');
 // Verificación pública de una constancia: sin datos personales.
 function constancia(st, code) {
@@ -267,4 +290,4 @@ function bitacora(st) {
   return { total: b.eventos.length, por_tipo: porTipo, verificacion: b.verificar(), ultimo_sello: b.publicoSello(ult), sellos: b.sellos.map(b.publicoSello).reverse().slice(0, 20), sin_sellar: b.eventos.length - (ult ? ult.hasta : 0), ultimos: b.eventos.slice(-12).reverse(), alteracion_demo: b.alterado() ? b.alterado().n : null };
 }
 
-module.exports = { bitacora, analitica, VALOR_COP, anomalias, verificarCedula, verificarNit, crearPrograma, createStore, publico, consulta, entregar, confirmar, sinConfirmar, disputar, constancia, reportar, auditoria, disputas, resolver, reportesPorComuna, REPORT_CATS, GIVERS_ALL };
+module.exports = { bitacora, analitica, VALOR_COP, anomalias, verificarCedula, verificarNit, crearPrograma, createStore, publico, consulta, inscribir, entregar, confirmar, sinConfirmar, disputar, constancia, reportar, auditoria, disputas, resolver, reportesPorComuna, REPORT_CATS, GIVERS_ALL };
