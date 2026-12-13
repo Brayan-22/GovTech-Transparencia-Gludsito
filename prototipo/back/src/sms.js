@@ -29,6 +29,11 @@ function leerConfig(env = process.env) {
     sendAuthPrefix: (env.SMS_SEND_AUTH_PREFIX ?? 'Bearer').trim(),
     apiToken: env.SMS_API_TOKEN || '',
     sendBody: env.SMS_SEND_BODY || null, // plantilla JSON con {to} y {text}; null = la del proveedor
+    // WhatsApp por Kapso: misma conversación, otro canal. Sin llave o sin número queda simulado.
+    kapsoKey: env.KAPSO_API_KEY || '',
+    kapsoPhoneId: env.KAPSO_PHONE_NUMBER_ID || '',
+    kapsoUrl: (env.KAPSO_API_URL || 'https://api.kapso.ai/meta/whatsapp').replace(/\/+$/, ''),
+    waMax: Math.max(0, num(env.WHATSAPP_MAX, 300)),
   };
 }
 
@@ -127,6 +132,25 @@ const CUERPO_DEFECTO = {
 };
 const jsonEsc = s => JSON.stringify(String(s)).slice(1, -1);
 
+// Webhook de Kapso (v2): un mensaje suelto o un lote { batch: true, data: [...] }.
+// Solo mensajes entrantes de texto; lo demás (estados, salientes) se ignora.
+function extraerKapso(cuerpo) {
+  if (!cuerpo || typeof cuerpo !== 'object') return [];
+  const items = Array.isArray(cuerpo.data) ? cuerpo.data : [cuerpo];
+  const out = [];
+  for (const it of items) {
+    const m = it && it.message;
+    if (!m || typeof m !== 'object') continue;
+    const k = m.kapso || {};
+    if (k.direction && k.direction !== 'inbound') continue;
+    const texto = (m.text && typeof m.text.body === 'string' && m.text.body) || (typeof k.content === 'string' && m.type === 'text' ? k.content : '');
+    const de = m.from || (it.conversation && it.conversation.phone_number) || '';
+    if (!texto.trim() || !String(de).trim()) continue;
+    out.push({ de: String(de), texto: texto.trim(), id: m.id ? String(m.id) : '' });
+  }
+  return out;
+}
+
 function createSms({ store: st, env, fetchImpl } = {}) {
   if (!st) throw new Error('createSms necesita el store.');
   const cfg = leerConfig(env);
@@ -139,6 +163,7 @@ function createSms({ store: st, env, fetchImpl } = {}) {
   const duenos = new Map(); // uid -> Set de hashes de sesión que inscribieron a esa persona o recibieron su código
   const simulado = new Map(); // clientId -> [ts] de la última hora
   let debugN = 0;
+  let waUsados = 0;
 
   const hmacClave = clave => crypto.createHmac('sha256', cfg.secreto).update(clave).digest('hex');
   const hmacNum = numero => hmacClave(C.digits(numero));
@@ -180,6 +205,25 @@ function createSms({ store: st, env, fetchImpl } = {}) {
     } catch (e) { console.log(`SMS: fallo de red (${e.name}). No se reintenta.`); return { enviado: false, motivo: 'error_red' }; }
   }
 
+  // WhatsApp por Kapso: texto libre (dentro de las 24 h desde el último mensaje de la persona).
+  async function enviarWhatsapp(numero, texto) {
+    const msg = String(texto || '').slice(0, 1000);
+    if (!msg) return { enviado: false, motivo: 'vacio' };
+    if (!cfg.kapsoKey || !cfg.kapsoPhoneId) return { enviado: false, modo: 'simulado' };
+    if (waUsados >= cfg.waMax) { console.log(`WhatsApp: tope de ${cfg.waMax} mensajes alcanzado. No se envía.`); return { enviado: false, motivo: 'tope_whatsapp' }; }
+    waUsados++;
+    try {
+      const r = await fetchFn(`${cfg.kapsoUrl}/${encodeURIComponent(cfg.kapsoPhoneId)}/messages`, {
+        method: 'POST',
+        headers: { 'X-API-Key': cfg.kapsoKey, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ messaging_product: 'whatsapp', recipient_type: 'individual', to: C.digits(numero), type: 'text', text: { preview_url: false, body: msg } }),
+        signal: AbortSignal.timeout(8000),
+      });
+      if (!r.ok) { console.log(`WhatsApp: Kapso respondió ${r.status}. No se reintenta.`); return { enviado: false, motivo: 'error_envio' }; }
+      return { enviado: true };
+    } catch (e) { console.log(`WhatsApp: fallo de red (${e.name}). No se reintenta.`); return { enviado: false, motivo: 'error_red' }; }
+  }
+
   const lc = t => String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim();
   const ciudadDe = tok => {
     const t = lc(tok);
@@ -198,7 +242,7 @@ function createSms({ store: st, env, fetchImpl } = {}) {
   const pendientes = uid => st.deliveries.filter(d => st.ridToUid[d.rid] === uid && d.otp);
   const disputables = uid => st.deliveries.filter(d => st.ridToUid[d.rid] === uid && d.status !== 'anulada' && d.confirm !== 'si');
 
-  function flujo(s, t, h) {
+  function flujo(s, t, h, canal = 'sms') {
     const texto = String(t || '').trim();
     if (!s) return { respuesta: M.consent, nueva: { estado: 'consent' } };
     const l = lc(texto);
@@ -229,7 +273,7 @@ function createSms({ store: st, env, fetchImpl } = {}) {
       if (!actividad) return { respuesta: M.venta };
       if (!dano) return { respuesta: M.danoMal, nueva: { ...s, draft: { ...s.draft, activity: actividad } } };
       const d = s.draft || {};
-      const r = S.inscribir(st, { id: d.id, name: d.name, city: d.city, activity: actividad, damage: dano, channel: 'Inscripción por SMS' });
+      const r = S.inscribir(st, { id: d.id, name: d.name, city: d.city, activity: actividad, damage: dano, channel: canal === 'whatsapp' ? 'Inscripción por WhatsApp' : 'Inscripción por SMS' });
       if (r.error) return { respuesta: M.datosMal, nueva: { ...s, estado: 'datos', draft: {} } };
       if (r.duplicado && !esDueno(r.uid, h)) return { respuesta: M.dupAjena, borrar: true };
       if (!r.duplicado) hacerDueno(r.uid, h);
@@ -259,7 +303,7 @@ function createSms({ store: st, env, fetchImpl } = {}) {
     if (l.startsWith('reportar')) {
       const msg = texto.slice('reportar'.length).trim();
       if (!msg) return { respuesta: M.reportarUso };
-      const r = S.reportar(st, { categoria: 'Otra cosa', ciudad: s.ciudad || 'Cali', comuna: '', texto: msg }, 'sms:' + h);
+      const r = S.reportar(st, { categoria: 'Otra cosa', ciudad: s.ciudad || 'Cali', comuna: '', texto: msg }, canal + ':' + h);
       return { respuesta: r.error ? M.reporteLimite : M.reporteOk(r.codigo) };
     }
     if (l === 'baja') return { respuesta: M.baja, baja: true };
@@ -268,7 +312,8 @@ function createSms({ store: st, env, fetchImpl } = {}) {
   }
 
   // Entrada única: procesa un mensaje y (salvo simular) envía la respuesta por el proveedor.
-  async function procesar({ de, texto, id, simular } = {}) {
+  async function procesar({ de, texto, id, simular, canal = 'sms' } = {}) {
+    const wa = canal === 'whatsapp' && !simular;
     podar();
     const msg = String(texto || '').trim();
     // El simulador tiene su propio espacio de sesiones («sim|» + id completo, sin pasar por digits),
@@ -276,14 +321,15 @@ function createSms({ store: st, env, fetchImpl } = {}) {
     const claveSim = simular ? String(de || '').trim() : '';
     const numero = simular ? claveSim : C.digits(de);
     if (!numero || !msg) return { respuesta: '', enviado: false, motivo: 'vacio' };
-    const h = simular ? hmacClave('sim|' + claveSim) : hmacNum(numero);
+    // WhatsApp tiene su propio espacio de sesiones: el mismo número por SMS es otra conversación.
+    const h = simular ? hmacClave('sim|' + claveSim) : wa ? hmacClave('wa|' + numero) : hmacNum(numero);
     if (!simular) { // el simulador no tiene reintentos del proveedor: no se deduplica
       const ahora = Date.now();
       if (id) {
         if (procesados.has('id|' + id)) return { respuesta: '', enviado: false, duplicado: true };
         procesados.set('id|' + id, ahora);
       } else {
-        const k = `msg|${numero}|${msg}`;
+        const k = `msg|${canal}|${numero}|${msg}`;
         const t = procesados.get(k);
         if (t && ahora - t < DEDUP_MS) return { respuesta: '', enviado: false, duplicado: true };
         procesados.delete(k); procesados.set(k, ahora);
@@ -298,11 +344,15 @@ function createSms({ store: st, env, fetchImpl } = {}) {
       else return { respuesta: '', enviado: false, motivo: 'baja' };
     }
     const s = sesionDe(h);
-    const f = flujo(s, msg, h);
+    const f = flujo(s, msg, h, wa ? 'whatsapp' : 'sms');
     if (f.borrar) sesiones.delete(h);
     else if (f.baja) { sesiones.delete(h); bajas.add(h); }
     else if (f.nueva) sesiones.set(h, { ...f.nueva, expira: Date.now() + SESION_MS, numeroCif: (s && s.numeroCif) || cifrarTel(cfg.secreto, numero) });
     else if (s) { s.expira = Date.now() + SESION_MS; sesiones.set(h, s); }
+    if (wa) {
+      const e = await enviarWhatsapp(numero, f.respuesta);
+      return { respuesta: f.respuesta, enviado: e.enviado, motivo: e.motivo, modo: e.modo };
+    }
     const respuesta = gsm7(f.respuesta);
     if (simular || cfg.proveedor === 'simulado') return { respuesta, enviado: false, modo: 'simulado' };
     const e = await enviar(numero, respuesta, h);
@@ -310,12 +360,13 @@ function createSms({ store: st, env, fetchImpl } = {}) {
   }
 
   // El único saliente que no responde a un mensaje: el código LLEGÓ al registrar una entrega.
-  async function enviarCodigo(numero, otp, { uid, entregaId, ciudad } = {}) {
-    const h = hmacNum(C.digits(numero));
+  async function enviarCodigo(numero, otp, { uid, entregaId, ciudad, canal = 'sms' } = {}) {
+    const wa = canal === 'whatsapp';
+    const h = wa ? hmacClave('wa|' + C.digits(numero)) : hmacNum(C.digits(numero));
     hacerDueno(uid, h);
     const s = sesionDe(h) || {};
     sesiones.set(h, { ...s, estado: 'registrado', uid: uid || s.uid, ciudad: ciudad || s.ciudad, entrega: entregaId, expira: Date.now() + SESION_MS, numeroCif: s.numeroCif || cifrarTel(cfg.secreto, numero) });
-    return enviar(C.digits(numero), M.codigo(otp), h);
+    return wa ? enviarWhatsapp(numero, M.codigo(otp)) : enviar(C.digits(numero), M.codigo(otp), h);
   }
 
   function limiteSimulador(client) {
@@ -335,7 +386,8 @@ function createSms({ store: st, env, fetchImpl } = {}) {
   }
 
   const presupuesto = () => ({ usados: b.usados, maximo: cfg.budgetMax, restantes: Math.max(0, cfg.budgetMax - b.usados) });
-  return { cfg, procesar, enviar, enviarCodigo, presupuesto, limiteSimulador, debugPayload };
+  const whatsapp = () => ({ activo: !!(cfg.kapsoKey && cfg.kapsoPhoneId), usados: waUsados, maximo: cfg.waMax });
+  return { cfg, procesar, enviar, enviarWhatsapp, whatsapp, enviarCodigo, presupuesto, limiteSimulador, debugPayload };
 }
 
-module.exports = { createSms, leerConfig, gsm7, verificarFirma, extraer };
+module.exports = { createSms, leerConfig, gsm7, verificarFirma, extraer, extraerKapso };

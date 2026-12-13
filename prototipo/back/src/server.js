@@ -102,7 +102,7 @@ const routes = [
     if (!DEMO) return send(res, 403, { error: 'Solo en modo demo.' });
     return send(res, 200, m[1] === 'alterar' ? { alterado: st.bit.simularAlteracion(), verificacion: st.bit.verificar() } : { restaurado: st.bit.restaurar(), verificacion: st.bit.verificar() });
   }, true],
-  ['GET', /^\/api\/salud$/, (req, res) => send(res, 200, { estado: 'ok', demo: DEMO, personas: st.persons.length, croma: st.croma.modo, analitica: st.ch.modo, bitacora: { actos: st.bit.eventos.length, sellos: st.bit.sellos.length } })],
+  ['GET', /^\/api\/salud$/, (req, res) => send(res, 200, { estado: 'ok', demo: DEMO, personas: st.persons.length, croma: st.croma.modo, analitica: st.ch.modo, whatsapp: sms.whatsapp().activo ? 'kapso' : 'simulado', bitacora: { actos: st.bit.eventos.length, sellos: st.bit.sellos.length } })],
   ['GET', /^\/api\/datos-reales$/, (req, res) => { const d = datosReales(); return d ? send(res, 200, d) : send(res, 404, { error: 'Aún no hay datos reales: corre npm run datos.' }); }],
   ['GET', /^\/api\/funcionarios\/analitica$/, async (req, res) => { const d = datosReales(); return send(res, 200, await S.analitica(st, d ? d.secop.para_comerciantes.lista : [])); }, true],
   ['GET', /^\/api\/programas$/, (req, res) => send(res, 200, st.programas)],
@@ -123,8 +123,9 @@ const routes = [
     if (!r.error && b.telefono && r.estado === 'pendiente_codigo') {
       const del = st.deliveries.find(d => d.id === r.id);
       if (del && del.otp) {
-        const e = await sms.enviarCodigo(String(b.telefono), del.otp, { uid: st.ridToUid[del.rid], entregaId: del.id, ciudad: del.city });
-        r.sms = e.enviado ? 'enviado' : ('no_enviado:' + (e.motivo || 'simulado'));
+        const canal = b.canal === 'whatsapp' ? 'whatsapp' : 'sms';
+        const e = await sms.enviarCodigo(String(b.telefono), del.otp, { uid: st.ridToUid[del.rid], entregaId: del.id, ciudad: del.city, canal });
+        r[canal] = e.enviado ? 'enviado' : ('no_enviado:' + (e.motivo || 'simulado'));
       }
     }
     return out(res, r, 201);
@@ -143,6 +144,23 @@ const routes = [
     if (!de || !texto) return send(res, 200, { ok: true, ignorado: true });
     const r = await sms.procesar({ de, texto, id });
     return send(res, 200, { ok: true, enviado: r.enviado });
+  }],
+  // Canal WhatsApp (Kapso): webhook firmado con X-Webhook-Signature (HMAC-SHA256 hex del cuerpo).
+  // Responde 200 de inmediato y procesa después, para que Kapso no reintente por demora.
+  ['POST', /^\/api\/whatsapp\/entrante$/, async (req, res) => {
+    const raw = await readRaw(req);
+    if (!SMS.verificarFirma(raw, req.headers['x-webhook-signature'] || '', process.env.KAPSO_WEBHOOK_SECRET || '')) {
+      console.log('WhatsApp: firma del webhook no válida.');
+      return send(res, 401, { error: 'Firma no válida.' });
+    }
+    let cuerpo = null;
+    try { cuerpo = JSON.parse(raw.toString('utf8')); } catch { return send(res, 400, { error: 'JSON no válido.' }); }
+    const evento = String(req.headers['x-webhook-event'] || '');
+    const mensajes = !evento || evento === 'whatsapp.message.received' ? SMS.extraerKapso(cuerpo) : [];
+    send(res, 200, { ok: true, mensajes: mensajes.length });
+    for (const m of mensajes) {
+      try { await sms.procesar({ ...m, canal: 'whatsapp' }); } catch (e) { console.error('WhatsApp: error al procesar:', e.message); }
+    }
   }],
   ['POST', /^\/api\/sms\/simulado$/, async (req, res) => {
     const b = await readJson(req);
