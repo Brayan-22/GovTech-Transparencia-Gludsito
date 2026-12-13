@@ -419,7 +419,7 @@
       return `<li class="${cls}"><i aria-hidden="true">${ico(cls === 'rot' ? 'alert' : ACTO_ICO[e.tipo] || 'check', 20)}</i><b>Paso ${num(e.n)}</b><span>${esc(etq)}</span>${cls === 'rot' ? '<em>Lo cambiaron</em>' : cls === 'duda' ? '<span class="sr">: en duda porque un paso anterior cambió</span>' : ''}</li>`;
     }).join('');
     const sl = sello ? `<li class="sello ${sello.cls}"><i aria-hidden="true">${ico(sello.cls === 'bad' ? 'alert' : 'lock', 20)}</i><b>Sello</b><span>${esc(sello.txt)}</span></li>` : '';
-    return `<ol class="links" tabindex="0" aria-label="${esc(label)}">${li}${sl}</ol>`;
+    return `<ol class="cadena" tabindex="0" aria-label="${esc(label)}">${li}${sl}</ol>`;
   }
   const selloInfo = (s, ok) => !s ? { cls: 'pend', txt: 'Todavía sin sellar' } : !ok ? { cls: 'bad', txt: 'Ya no coincide' }
     : s.estado === 'pendiente_bitcoin' ? { cls: 'pend', txt: 'En Bitcoin, confirmando' } : { cls: 'pend', txt: 'Guardado; se reintenta' };
