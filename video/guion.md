@@ -51,8 +51,9 @@ consultado el 12-dic-2026».
 > Llegó es un registro único para las tres ciudades. Antes de entregar, cualquier entidad verifica.
 > Y la ayuda solo cuenta cuando el comerciante confirma que le llegó.
 
-**Se ve:** logo de Llegó armándose con partículas (grabación de la pantalla de login) y los tres
-pasos en íconos: verificar, entregar, confirmar.
+**Se ve:** el logo de Llegó con la animación de la pantalla de login: se escribe «Llego» y la tilde
+cae sobre la «o» justo cuando la voz dice «le llegó». Luego los tres pasos en íconos: verificar,
+entregar, confirmar.
 
 **Material:** `public/assets/login-logo.mp4`, texto animado.
 
@@ -152,7 +153,7 @@ ficticios, sin el puntero sobre datos y de 5 a 15 s cada una. Guardarlas en `vid
 
 | Archivo | Qué grabar |
 |---|---|
-| `login-logo.mp4` | Pantalla de login en escritorio: el logo se arma y reacciona al mouse |
+| `login-logo.mp4` | Pantalla de login: la animación «la tilde llega» completa (clic en el logo la repite) |
 | `whatsapp-inscripcion.mp4` | Vista comerciante: escribir «hola» y seguir la inscripción |
 | `funcionario-verifica.mp4` | Vista funcionarios: verificación de la cédula (vigente) |
 | `fuente-entrega.mp4` | Vista fuente de apoyo: consultar, entregar y confirmar con el código |

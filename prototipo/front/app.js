@@ -1543,98 +1543,9 @@
   $('#modal').addEventListener('click', e => { if (e.target === e.currentTarget) closeModal(); });
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && tourOpen) { tourOpen = false; renderTour(); } });
 
-  // ---------- logo interactivo (partículas que huyen del cursor) ----------
-  // Dibuja el logo fuera de pantalla, muestrea sus píxeles y crea una partícula por muestra con su
-  // posición «hogar». Cerca del cursor se empujan; un resorte con fricción las devuelve.
-  // En táctil, con movimiento reducido, ahorro de datos o equipos modestos se queda el logo estático.
+  // En táctil, con movimiento reducido, ahorro de datos o equipos modestos no se sigue al cursor.
   const lowEnd = () => matchMedia('(prefers-reduced-motion: reduce)').matches || matchMedia('(pointer: coarse)').matches
     || !!(navigator.connection && navigator.connection.saveData) || (navigator.hardwareConcurrency || 4) <= 2;
-  function particleLogo(box, canvas) {
-    const ctx = canvas.getContext('2d');
-    const R = 90, K = 0.07, FR = 0.86, PUSH = 3.2;
-    let parts = [], raf = 0, visible = true, ptr = null, W = 0, H = 0, dpr = 1, assembled = false;
-    const pathD = [...box.querySelectorAll('svg path')].map(p => [p.getAttribute('d'), p.getAttribute('transform')]);
-    const cssColor = (el, prop) => getComputedStyle(el)[prop];
-    function build() {
-      const r = box.getBoundingClientRect();
-      W = Math.round(r.width); H = Math.round(r.height);
-      if (W < 40 || H < 40) { parts = []; stop(); return; }
-      dpr = Math.min(window.devicePixelRatio || 1, 2);
-      canvas.width = W * dpr; canvas.height = H * dpr;
-      const off = document.createElement('canvas'); off.width = W; off.height = H;
-      const o = off.getContext('2d', { willReadFrequently: true });
-      const mk1 = cssColor(box.querySelector('.mk1'), 'fill'), mk2 = cssColor(box.querySelector('.mk2'), 'fill');
-      const wordColor = cssColor(box.querySelector('.word'), 'color');
-      // tamaño: símbolo y palabra caben en el ancho disponible
-      const setFont = f => { o.font = `900 ${f}px Archivo, "Arial Black", sans-serif`; try { o.fontStretch = 'semi-expanded'; o.letterSpacing = `${-0.035 * f}px`; } catch { /* navegador sin estas propiedades */ } };
-      setFont(100);
-      const w100 = o.measureText('Llegó').width / 100;
-      const fs = Math.min(H * 0.5, (W - 16) / (1.92 + w100)), sym = fs * 1.7, gap = fs * 0.22;
-      setFont(fs);
-      const ww = o.measureText('Llegó').width, total = sym + gap + ww, x0 = (W - total) / 2, y0 = (H - sym) / 2;
-      o.save(); o.translate(x0, y0); o.scale(sym / 48, sym / 48);
-      pathD.forEach(([d, tr], i) => { o.save(); if (tr) o.rotate(Math.PI); if (tr) { o.translate(-48, -48); } o.fillStyle = i ? mk2 : mk1; o.fill(new Path2D(d)); o.restore(); });
-      o.fillStyle = mk1; o.beginPath(); o.arc(23.5, 23.5, 4.6, 0, 7); o.fill();
-      o.restore();
-      o.save(); o.fillStyle = wordColor; o.textBaseline = 'alphabetic';
-      o.setTransform(1, 0, Math.tan(-9 * Math.PI / 180), 1, x0 + sym + gap, H / 2 + fs * 0.35);
-      o.fillText('Llegó', 0, 0); o.restore();
-      const img = o.getImageData(0, 0, W, H).data;
-      let area = 0;
-      for (let i = 3; i < img.length; i += 4) if (img[i] > 128) area++;
-      const step = Math.max(2, Math.round(Math.sqrt(area / 900)));
-      const old = parts.length ? parts : null;
-      parts = [];
-      for (let y = 0; y < H; y += step) for (let x = 0; x < W; x += step) {
-        const i = (y * W + x) * 4;
-        if (img[i + 3] < 128) continue;
-        const col = `rgb(${img[i]},${img[i + 1]},${img[i + 2]})`;
-        const rx = Math.random() * W, ry = Math.random() * H, keep = old && assembled && old[parts.length];
-        parts.push({ hx: x, hy: y, x: keep ? old[parts.length].x : rx, y: keep ? old[parts.length].y : ry, vx: 0, vy: 0, col });
-      }
-      parts.size = step;
-      assembled = true;
-      kick();
-    }
-    function tick() {
-      raf = 0;
-      let moving = false;
-      const sz = parts.size;
-      for (const p of parts) {
-        if (ptr) {
-          const dx = p.x - ptr.x, dy = p.y - ptr.y, d2 = dx * dx + dy * dy;
-          if (d2 < R * R && d2 > 0.01) { const d = Math.sqrt(d2), f = (1 - d / R) * PUSH; p.vx += dx / d * f; p.vy += dy / d * f; }
-        }
-        p.vx = (p.vx + (p.hx - p.x) * K) * FR; p.vy = (p.vy + (p.hy - p.y) * K) * FR;
-        p.x += p.vx; p.y += p.vy;
-        if (Math.abs(p.vx) > 0.02 || Math.abs(p.vy) > 0.02 || Math.abs(p.hx - p.x) > 0.05 || Math.abs(p.hy - p.y) > 0.05) moving = true;
-        else { p.x = p.hx; p.y = p.hy; p.vx = p.vy = 0; }
-      }
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      ctx.clearRect(0, 0, W, H);
-      let last = '';
-      for (const p of parts) { if (p.col !== last) { ctx.fillStyle = p.col; last = p.col; } ctx.fillRect(p.x, p.y, sz, sz); }
-      // sigue solo si algo se mueve o el puntero está sobre el logo; si no, se detiene
-      if (visible && !document.hidden && (moving || ptr)) raf = requestAnimationFrame(tick);
-    }
-    function kick() { if (!raf && visible && !document.hidden && parts.length) raf = requestAnimationFrame(tick); }
-    function stop() { if (raf) cancelAnimationFrame(raf); raf = 0; }
-    window.addEventListener('pointermove', e => {
-      const r = canvas.getBoundingClientRect();
-      if (!r.width) return;
-      const x = e.clientX - r.left, y = e.clientY - r.top;
-      const near = x > -R && x < r.width + R && y > -R && y < r.height + R;
-      ptr = near ? { x, y } : null;
-      if (near) kick();
-    }, { passive: true });
-    document.addEventListener('pointerleave', () => { ptr = null; });
-    document.addEventListener('visibilitychange', () => { if (document.hidden) stop(); else kick(); });
-    new IntersectionObserver(es => { visible = es[es.length - 1].isIntersecting; if (visible) kick(); else stop(); }).observe(canvas);
-    new ResizeObserver(() => build()).observe(box);
-    matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => setTimeout(build, 50));
-    box.classList.add('live');
-    return build;
-  }
   // El símbolo de la barra superior gira hacia el cursor cuando está cerca (±20°).
   function logoLean() {
     const svg = document.querySelector('.top .logo svg');
@@ -1651,13 +1562,13 @@
       });
     }, { passive: true });
   }
+  // «La tilde llega»: la animación corre sola con CSS al mostrarse el login; al tocar el logo se repite.
   function initLogo() {
-    if (lowEnd()) return;
-    logoLean();
-    const box = $('#lmark'), cv = $('#lcanvas');
-    if (!box || !cv || !window.ResizeObserver || !window.IntersectionObserver) return;
-    const go = () => particleLogo(box, cv);
-    (document.fonts && document.fonts.load ? document.fonts.load('900 64px Archivo').catch(() => {}).then(() => document.fonts.ready) : Promise.resolve()).then(go);
+    const box = $('#lmark');
+    if (box) box.addEventListener('click', () => {
+      box.classList.add('off'); void box.offsetWidth; box.classList.remove('off');
+    });
+    if (!lowEnd()) logoLean();
   }
 
   $('#loginform').addEventListener('submit', e => { e.preventDefault(); doLogin(e.target); });
@@ -1671,3 +1582,4 @@
   if (location.protocol.startsWith('http')) fetch('datos-reales.json').then(r => (r.ok ? r.json() : null)).then(j => { if (j) { REAL = j; if (view() === 'inicio') keepY(() => {}); } }).catch(() => {});
   if (location.protocol.startsWith('http')) apiFetch('api/salud').then(r => (r.ok ? r.json() : null)).then(j => { const f = document.querySelector('footer'); if (j && j.estado === 'ok') { API.ok = true; API.demo = !!j.demo; API.croma = j.croma || 'simulado'; if (view() === 'inicio') keepY(() => {}); if (view() === 'coordinacion' && S.ctab === 'analitica') keepY(() => {}); } if (j && j.estado === 'ok' && f) { const p = document.createElement('p'); p.className = 'small'; p.textContent = `API conectada: ${j.personas} personas en el registro único${j.demo ? ' (modo demo)' : ''}.`; f.querySelector('.wrap, div')?.appendChild(p); } }).catch(() => {});
 }
+

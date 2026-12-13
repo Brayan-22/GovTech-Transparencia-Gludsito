@@ -19,8 +19,9 @@ controles estándar).
 ## Marca
 
 - Nombre «Llegó», símbolo de dos hojas con punto central y palabra en Archivo 900 inclinada −9°.
-  El logo de partículas del login redibuja esa misma palabra en un `<canvas>`: si se cambia la
-  fuente, el peso o la inclinación de `.word`, hay que cambiarlos también en `particleLogo`.
+  En el login, «la tilde llega»: se escribe «Llego» y la tilde (un SVG propio, no el glifo «ó»)
+  cae sobre la «o» con un rebote y un destello en `--sun`. Si cambia la fuente, el peso o la
+  inclinación de `.word`, hay que reajustar la posición de `.tilde` (en `em`).
 - Motivos propios, usados una sola vez cada uno: el **toldo** (borde ondulado bajo el titular de la
   portada), el **cuadro por comercio** (cada cuadro es un negocio inscrito) y la **constancia** con
   muescas de recibo. No repetirlos como adorno en otras partes.
@@ -79,8 +80,8 @@ Reglas:
   que hay más.
 - **Listas largas** (bitácora): caja con desplazamiento propio y foco de teclado.
 - **Foco**: contorno de 3 px en `--acc` sobre claro y en `--sun` sobre `--deep`.
-- **Movimiento**: mínimo; todo se apaga con `prefers-reduced-motion`. El logo de partículas no corre
-  en táctil ni en equipos modestos.
+- **Movimiento**: mínimo; todo se apaga con `prefers-reduced-motion`. La animación del logo usa solo
+  transform y opacidad; el giro del símbolo hacia el cursor no corre en táctil ni en equipos modestos.
 
 ## Antes de dar por bueno un cambio
 
