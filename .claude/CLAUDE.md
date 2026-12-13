@@ -19,14 +19,26 @@ dom 13-dic 13:00. Detalle del evento en `docs/hackathon-brief.md` (local, no ver
 **Repo público** (`origin` en GitHub): nada de secretos, datos personales reales ni `engram.duckdb`
 en commits. Regla del evento: no se puede traer código hecho antes del inicio (sáb 12-dic 13:00).
 
-<PENDIENTE: stack y versiones, módulos principales, dónde vive la documentación del proyecto.>
+**Stack:** API en Node 22 o superior sin dependencias externas (`prototipo/back/`, estado en
+memoria); interfaz estática en HTML y JavaScript sin build, servida con nginx (`prototipo/front/`);
+Docker Compose en local y Terraform para AWS (`infra/`). Documentación: `README.md`,
+`prototipo/README.md`, `docs/hitos.md`, `docs/reto-transparencia.md` y `docs/auditoria/`.
 
-<PENDIENTE: convenciones no obvias (contrato de datos, naming, capas) en cuanto existan.>
+**Convenciones no obvias:** `core.js`, `anomalias.js`, `bitacora.js` y `datos-reales.json` existen
+una sola vez, en `prototipo/back/`; en `prototipo/front/` son enlaces simbólicos (el Dockerfile los
+copia). Nombres de código en español. Lo público sale solo agregado y con grupos de menos de 10
+suprimidos. Las reglas visuales están en `prototipo/front/DISEÑO.md`.
 
 ## Comandos principales
 
-<PENDIENTE: agregar build/test/lint reales cuando exista el proyecto, verificados corriéndolos una
-vez, no adivinados.>
+Verificados el 13-dic-2026:
+
+```sh
+cd prototipo/back && OTS_DESACTIVADO=1 npm test   # 70 pruebas con node:test
+cd prototipo/back && npm run eval                 # caso dorado oculto; reescribe eval/resultado.json
+node --check prototipo/front/app.js               # sintaxis de la interfaz (no hay build ni lint)
+cd prototipo && docker compose up --build         # interfaz y API en http://localhost:8080
+```
 
 ## Restricciones de seguridad (obligatorias)
 
@@ -147,7 +159,8 @@ no tiene `scripts/` ni hooks. Cuando la skill pida correr `scripts/impeccable`, 
 ## Cuándo usar Context7
 
 Solo cuando exista riesgo real de estar usando una API desactualizada de una librería/framework
-externo (<PENDIENTE: nombrar las 3-5 librerías clave cuando se defina el stack>) o se necesite
+externo (hoy la API no tiene dependencias; aplica a Remotion en `video/`, a Terraform y al SDK
+`@anthropic-ai/sdk` si se agrega) o se necesite
 sintaxis/configuración específica de una versión. No consultarlo para lógica de negocio del dominio
 ni para conceptos ya resueltos en este código.
 
