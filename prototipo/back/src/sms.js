@@ -12,6 +12,8 @@ const MAX_ENTRANTES_HORA = 20;
 const MAX_SIMULADO_HORA = 30;
 // Ventana de deduplicación para mensajes reales sin id (reintentos del proveedor).
 const DEDUP_MS = 2 * 60 * 1000;
+// InfiniReach responde a la API de envío después de que el dispositivo manda el SMS: puede tardar >8 s.
+const ENVIO_TIMEOUT_MS = 20000;
 
 // Límites de gasto: el plan de prueba permite 100 mensajes en total.
 const num = (v, d) => { const n = Number(v); return Number.isFinite(n) ? n : d; };
@@ -211,12 +213,15 @@ function createSms({ store: st, env, fetchImpl } = {}) {
     b.usados++;
     b.porNumero[h] = (b.porNumero[h] || 0) + 1;
     guardar();
+    const t0 = Date.now();
+    const seg = () => ((Date.now() - t0) / 1000).toFixed(1);
     try {
       const auth = cfg.sendAuthPrefix ? cfg.sendAuthPrefix + ' ' + cfg.apiToken : cfg.apiToken;
-      const r = await fetchFn(cfg.sendUrl, { method: 'POST', headers: { [cfg.sendAuthHeader]: auth, 'Content-Type': 'application/json' }, body, signal: AbortSignal.timeout(8000) });
-      if (!r.ok) { console.log(`SMS: el proveedor respondió ${r.status}. No se reintenta.`); return { enviado: false, motivo: 'error_envio' }; }
+      const r = await fetchFn(cfg.sendUrl, { method: 'POST', headers: { [cfg.sendAuthHeader]: auth, 'Content-Type': 'application/json' }, body, signal: AbortSignal.timeout(ENVIO_TIMEOUT_MS) });
+      if (!r.ok) { console.log(`SMS: el proveedor respondió ${r.status} (${seg()} s). No se reintenta.`); return { enviado: false, motivo: 'error_envio' }; }
+      console.log(`SMS: enviado (HTTP ${r.status || 200}, ${seg()} s)`);
       return { enviado: true };
-    } catch (e) { console.log(`SMS: fallo de red (${e.name}). No se reintenta.`); return { enviado: false, motivo: 'error_red' }; }
+    } catch (e) { console.log(`SMS: fallo de red (${e.name}, ${seg()} s). No se reintenta.`); return { enviado: false, motivo: 'error_red' }; }
   }
 
   // WhatsApp por Kapso: texto libre (dentro de las 24 h desde el último mensaje de la persona).

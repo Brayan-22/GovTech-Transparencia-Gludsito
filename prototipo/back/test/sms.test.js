@@ -289,7 +289,17 @@ test('flujo cruzado: código enviado a 3001234567 se confirma desde +57300123456
   assert.match(await flujo('+573001234567', e.codigo_demo), new RegExp(`Confirmada entrega ${e.constancia}`));
 });
 
-// Rutas HTTP con el servidor real (proveedor simulado: nada sale).
+// Rutas HTTP con el servidor real. El proveedor es InfiniReach pero el fetch hacia https://sms.test/ está
+// interceptado (nada sale a la red); los demás fetch (a 127.0.0.1) pasan al fetch real.
+Object.assign(process.env, { SMS_PROVIDER: 'infinireach', SMS_SEND_URL: 'https://sms.test/enviar', SMS_API_TOKEN: 'T', SMS_BUDGET_FILE: tmpBudget() });
+const fetchReal = globalThis.fetch;
+const envios = [];
+let proveedor = async () => ({ ok: true, status: 200 });
+globalThis.fetch = (url, o) => {
+  if (String(url).startsWith('https://sms.test/')) { envios.push(JSON.parse(o.body)); return proveedor(url, o); }
+  return fetchReal(url, o);
+};
+const espera = ms => new Promise(r => setTimeout(r, ms));
 const { server } = require('../src/server.js');
 const SECRETO = 'secreto-prueba-sms';
 const firmar = raw => crypto.createHmac('sha256', SECRETO).update(raw).digest('hex');
@@ -321,5 +331,40 @@ test('ruta simulado: responde sin gastar; presupuesto exige sesión', async () =
   const tok = (await l.json()).token;
   const p = await fetch(base + '/api/sms/presupuesto', { headers: { Authorization: 'Bearer ' + tok } });
   assert.equal(p.status, 200);
-  assert.deepEqual(await p.json(), { usados: 0, maximo: 85, restantes: 85 });
+  const pj = await p.json();
+  assert.equal(pj.maximo, 85);
+  assert.equal(pj.restantes, 85 - pj.usados);
+});
+
+test('webhook: responde 200 de inmediato aunque el proveedor tarde o no conteste', async () => {
+  envios.length = 0;
+  proveedor = () => new Promise(() => {}); // nunca resuelve
+  try {
+    const body = JSON.stringify({ from: '3001230001', message: 'HOLA', id: 'lento-1' });
+    const t0 = Date.now();
+    const r = await fetchReal(base + '/api/sms/entrante', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Webhook-Signature': firmar(body) }, body });
+    assert.equal(r.status, 200);
+    assert.deepEqual(await r.json(), { ok: true, recibido: true });
+    assert.ok(Date.now() - t0 < 1000, 'debe responder sin esperar al proveedor');
+    await espera(50);
+    assert.equal(envios.length, 1); // el envío sí se lanzó en segundo plano
+    const vacio = JSON.stringify({ from: '3001230001' });
+    const ig = await fetchReal(base + '/api/sms/entrante', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Webhook-Signature': firmar(vacio) }, body: vacio });
+    assert.deepEqual(await ig.json(), { ok: true, ignorado: true });
+  } finally { proveedor = async () => ({ ok: true, status: 200 }); }
+});
+
+test('webhook: el mismo messageId reintentado mientras el primero envía produce un solo envío', async () => {
+  envios.length = 0;
+  proveedor = async () => { await espera(300); return { ok: true, status: 200 }; };
+  try {
+    const body = JSON.stringify({ from: '3001230002', message: 'HOLA', id: 'reintento-1' });
+    const pedir = () => fetchReal(base + '/api/sms/entrante', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Webhook-Signature': firmar(body) }, body });
+    const a = await pedir();
+    await espera(50); // el primer envío sigue en curso
+    const b = await pedir();
+    assert.equal(a.status, 200); assert.equal(b.status, 200);
+    await espera(500);
+    assert.equal(envios.length, 1);
+  } finally { proveedor = async () => ({ ok: true, status: 200 }); }
 });

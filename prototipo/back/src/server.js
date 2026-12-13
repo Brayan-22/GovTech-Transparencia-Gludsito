@@ -123,9 +123,11 @@ const routes = [
     if (!r.error && b.telefono && r.estado === 'pendiente_codigo') {
       const del = st.deliveries.find(d => d.id === r.id);
       if (del && del.otp) {
+        // No se espera al proveedor (el SMS puede tardar hasta 20 s): el envío sigue en segundo plano.
         const canal = b.canal === 'whatsapp' ? 'whatsapp' : 'sms';
-        const e = await sms.enviarCodigo(String(b.telefono), del.otp, { uid: st.ridToUid[del.rid], entregaId: del.id, ciudad: del.city, canal });
-        r[canal] = e.enviado ? 'enviado' : ('no_enviado:' + (e.motivo || 'simulado'));
+        r[canal] = 'en_cola';
+        sms.enviarCodigo(String(b.telefono), del.otp, { uid: st.ridToUid[del.rid], entregaId: del.id, ciudad: del.city, canal })
+          .catch(e => console.error(`${canal === 'whatsapp' ? 'WhatsApp' : 'SMS'}: error enviando el código:`, e.message));
       }
     }
     return out(res, r, 201);
@@ -142,8 +144,10 @@ const routes = [
     sms.debugPayload(cuerpo, req.headers);
     const { de, texto, id } = SMS.extraer(cuerpo);
     if (!de || !texto) return send(res, 200, { ok: true, ignorado: true });
-    const r = await sms.procesar({ de, texto, id });
-    return send(res, 200, { ok: true, enviado: r.enviado });
+    // Responder de inmediato: el proveedor marca «failure» si el webhook tarda y el envío puede demorar >8 s.
+    // La deduplicación por id se marca al inicio de procesar(), así que un reintento no duplica la respuesta.
+    sms.procesar({ de, texto, id }).catch(e => console.error('SMS: error procesando el webhook:', e.message));
+    return send(res, 200, { ok: true, recibido: true });
   }],
   // Canal WhatsApp (Kapso): webhook firmado con X-Webhook-Signature (HMAC-SHA256 hex del cuerpo).
   // Responde 200 de inmediato y procesa después, para que Kapso no reintente por demora.
