@@ -23,7 +23,7 @@ function createClickHouse(opts = {}) {
   let timer = null;
 
   async function http(query, body) {
-    const res = await fetchImpl(`${url}/?${new URLSearchParams({ query, database: DB })}`, {
+    const res = await fetchImpl(`${url}/?${new URLSearchParams({ query })}`, {
       method: 'POST', headers: { Authorization: auth, 'Content-Type': 'text/plain' }, body: body ?? '', signal: AbortSignal.timeout(15000)
     });
     const text = await res.text();
