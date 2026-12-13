@@ -278,6 +278,10 @@ pre{overflow-x:auto;font-size:13px;background:var(--soft);padding:14px;border-ra
 .note .i{color:var(--acc);margin-top:2px}
 
 /* teléfono */
+.mav{width:48px;height:48px;border-radius:50%;object-fit:cover;background:#fbf7ef;flex:none;box-shadow:0 0 0 2px #fbf7ef}
+.mtarj{width:120px;height:120px;border-radius:var(--r);object-fit:cover;background:#fbf7ef;flex:none;border:1px solid var(--line)}.mtarj.chica{width:96px;height:96px}
+.mhead{display:flex;align-items:center;gap:16px;margin:0 0 14px}.mhead h1{margin:0;min-width:0}
+@media(max-width:600px){.mav{width:40px;height:40px}.mtarj{width:88px;height:88px}.guia .gtxt{flex-basis:200px}.mtarj.chica{width:72px;height:72px}.mhead{gap:12px}}
 .comgrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-areas:"phone top" "phone rest";gap:0 clamp(24px,4vw,56px);align-items:start}
 .ctop{grid-area:top}.crest{grid-area:rest}.phonebox{grid-area:phone}
 @media(max-width:860px){.comgrid{grid-template-columns:minmax(0,1fr);grid-template-areas:"top" "phone" "rest";gap:20px}}

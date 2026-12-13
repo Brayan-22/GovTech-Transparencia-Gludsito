@@ -641,7 +641,7 @@
     else if (d) cuerpo = trkBody(T, d);
     return `<section class="band apoyo"><div class="wrap">
       <a class="linkbtn" href="#inicio">← Volver a la portada</a>
-      <h1>${esc(titulo)}</h1>
+      ${d && d.estado === 'confirmada' ? `<div class="mhead"><img class="mascota mtarj chica" src="mascota-llego.webp" alt="" aria-hidden="true" width="96" height="96" decoding="async"><h1>${esc(titulo)}</h1></div>` : `<h1>${esc(titulo)}</h1>`}
       ${form}${cuerpo}
     </div></section>`;
   }
@@ -871,7 +871,7 @@
     const mine = p ? data().dels.filter(x => x.uid === p.uid) : [];
     return `<section class="band soft"><div class="wrap comgrid">
       <div class="ctop">
-        <h1>Se inscribe y sigue su apoyo desde el chat que ya usa</h1>
+        <div class="mhead"><img class="mascota mtarj" src="mascota-ayuda.webp" alt="" aria-hidden="true" width="120" height="120" decoding="async"><h1>Se inscribe y sigue su apoyo desde el chat que ya usa</h1></div>
         <p class="lead">No instala nada ni crea contraseñas. Si no tiene datos en el celular, el mismo menú funciona por mensaje de texto.</p>
         <div class="seg" role="group" aria-label="Canal"><button data-act="channel" data-ch="wa" aria-pressed="${!sms}">WhatsApp</button><button data-act="channel" data-ch="sms" aria-pressed="${sms}">SMS, sin datos</button></div>
         ${sms ? `<p class="muted small" style="margin:8px 0 0">${SMS_REAL ? `Prueba real opcional: escriba HOLA al ${esc(SMS_REAL)}. Los mensajes son limitados.` : 'Prueba real opcional: los mensajes son limitados.'}</p>` : ''}
@@ -1683,11 +1683,11 @@
     const modo = tourOpen || S.guia === 'off' ? '' : !S.guia ? (done ? '' : 'hola') : S.guia;
     g.hidden = !modo; document.body.classList.toggle('conguia', !!modo);
     if (!modo) return;
-    if (modo === 'hola') { g.innerHTML = `<div class="gtxt"><b>¿Primera vez? Recorrido de 3 minutos</b></div><div class="gbtn"><button class="btn sun sm" data-act="guiaon">Empezar el recorrido</button><button class="linkbtn" data-act="guiaoff">Ahora no</button></div>`; return; }
-    if (modo === 'fin') { g.innerHTML = `<div class="gtxt"><b>${ico('check', 18)} Eso es Llegó</b><span>Un apoyo se sigue de principio a fin, nadie recibe dos veces y cualquiera puede comprobarlo sin ver datos personales. Hoy es el sismo; sirve igual para la próxima emergencia en Colombia.</span></div><div class="gbtn"><button class="btn sun sm" data-act="jump" data-to="s-prueba">Ahora intenta hacer trampa</button><button class="linkbtn" data-act="guiaoff">Cerrar</button></div>`; return; }
+    if (modo === 'hola') { g.innerHTML = `<img class="mascota mav" src="mascota-saludo.webp" alt="" aria-hidden="true" width="48" height="48" decoding="async"><div class="gtxt"><b>¿Primera vez? Recorrido de 3 minutos</b></div><div class="gbtn"><button class="btn sun sm" data-act="guiaon">Empezar el recorrido</button><button class="linkbtn" data-act="guiaoff">Ahora no</button></div>`; return; }
+    if (modo === 'fin') { g.innerHTML = `<img class="mascota mav" src="mascota-saludo.webp" alt="" aria-hidden="true" width="48" height="48" decoding="async"><div class="gtxt"><b>${ico('check', 18)} Eso es Llegó</b><span>Un apoyo se sigue de principio a fin, nadie recibe dos veces y cualquiera puede comprobarlo sin ver datos personales. Hoy es el sismo; sirve igual para la próxima emergencia en Colombia.</span></div><div class="gbtn"><button class="btn sun sm" data-act="jump" data-to="s-prueba">Ahora intenta hacer trampa</button><button class="linkbtn" data-act="guiaoff">Cerrar</button></div>`; return; }
     const n = Math.max(0, Math.min(STEPS.length - 1, S.guiaN || 0)), st = STEPS[n], gu = GUIA[n];
     const hecho = !!S.steps[st[0]], aqui = gu[0] === view() || (n === 6 && view() === 'apoyo');
-    g.innerHTML = `<ol class="gdots" aria-hidden="true">${STEPS.map((x, i) => `<li class="${i === n ? 'now' : ''} ${S.steps[x[0]] ? 'done' : ''}"></li>`).join('')}</ol>
+    g.innerHTML = `<img class="mascota mav" src="mascota-saludo.webp" alt="" aria-hidden="true" width="48" height="48" decoding="async"><ol class="gdots" aria-hidden="true">${STEPS.map((x, i) => `<li class="${i === n ? 'now' : ''} ${S.steps[x[0]] ? 'done' : ''}"></li>`).join('')}</ol>
       <div class="gtxt"><b><small>Paso ${n + 1} de ${STEPS.length}</small> ${st[1]}${hecho ? ` <em>${ico('check', 16)} Hecho</em>` : ''}</b><span>${gu[2]}</span></div>
       <div class="gbtn">${aqui ? '' : `<button class="btn sun sm" data-act="guiair" data-n="${n}">Llévame ahí</button>`}${n ? `<button class="linkbtn" data-act="guiair" data-n="${n - 1}">Atrás</button>` : ''}${n < STEPS.length - 1 ? `<button class="btn ${aqui ? 'sun' : 'line'} sm" data-act="guiair" data-n="${n + 1}">Siguiente</button>` : `<button class="btn ${aqui ? 'sun' : 'line'} sm" data-act="guiafin">Terminar</button>`}<button class="x" data-act="guiaoff" aria-label="Cerrar el recorrido guiado">${ico('x', 18)}</button></div>`;
     // Resalta dónde mirar; solo se desplaza hasta ahí al llegar al paso, no en cada repintado.

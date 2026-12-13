@@ -18,7 +18,7 @@ trap 'rm -rf "$STAGE"' EXIT
 
 paso "Preparando los archivos (enlaces simbólicos resueltos)"
 shopt -s nullglob
-ARCHIVOS=("$FRONT_DIR"/*.html "$FRONT_DIR"/*.js "$FRONT_DIR"/*.json)
+ARCHIVOS=("$FRONT_DIR"/*.html "$FRONT_DIR"/*.js "$FRONT_DIR"/*.json "$FRONT_DIR"/*.webp)
 shopt -u nullglob
 [ "${#ARCHIVOS[@]}" -gt 0 ] || fallo "no encontré archivos en $FRONT_DIR."
 for f in "${ARCHIVOS[@]}"; do
@@ -33,6 +33,9 @@ ls -l "$STAGE"
 # «no-cache» obliga a revalidar siempre, como hacía nginx: nadie ve una versión vieja.
 paso "Subiendo a s3://$BUCKET"
 aws s3 sync "$STAGE/" "s3://$BUCKET/" --region "$REGION" --delete --cache-control "no-cache"
+# Las imágenes webp se resubieron sin tipo: se fija image/webp.
+aws s3 cp "$STAGE/" "s3://$BUCKET/" --region "$REGION" --recursive --exclude "*" --include "*.webp" \
+  --content-type image/webp --cache-control "no-cache" --metadata-directive REPLACE
 
 paso "Invalidando la caché de CloudFront ($DIST_ID)"
 aws cloudfront create-invalidation --distribution-id "$DIST_ID" --paths "/*" \
