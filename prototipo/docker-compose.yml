@@ -5,6 +5,8 @@ services:
     build: ./back
     environment:
       LLEGO_DEMO: "1"
+      # Este stack sale por el túnel de Cloudflare, que reescribe CF-Connecting-IP: se puede confiar en ella.
+      CONFIAR_CF_IP: ${CONFIAR_CF_IP:-1}
       # Si se define, las rutas /api/funcionarios exigen «Authorization: Bearer <token>».
       FUNCIONARIOS_TOKEN: ${FUNCIONARIOS_TOKEN:-}
       # Login temporal: «usuario:clave,usuario2:clave2». Vacío: usuario por defecto del código.
