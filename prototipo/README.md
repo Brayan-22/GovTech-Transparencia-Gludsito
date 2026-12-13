@@ -1,13 +1,48 @@
 # Llegó · prototipo navegable
 
 Prototipo del reto «Apoyos que se pueden seguir» (track Transparencia, GovTech Hackathon 2026).
-Integra el diseño de la red social Llegó del equipo con el registro único y el flujo de cuatro
-perfiles de `Flujo de llegó.com`: comerciante, fuente de apoyo, funcionarios y ciudadanía.
+Integra el diseño de la red social Llegó del equipo con el registro único y su flujo de cuatro
+perfiles (comerciante, fuente de apoyo, funcionarios y ciudadanía), integrado abajo y ajustado
+a lo que el prototipo hace hoy.
 
 Los datos son ficticios. La página funciona sola (el estado de la demo se guarda en `localStorage`)
 y, junto con la API de `back/` (Node, sin dependencias, en memoria y sin base de datos), usa el
 registro único, la bitácora sellada en Bitcoin, las cifras reales y la analítica. Al entrar pide un
 usuario y una clave (ver «Acceso temporal»).
+
+Canal SMS del prototipo: [Canal SMS (prueba de concepto)](#canal-sms-prueba-de-concepto).
+
+## Flujo por tipo de usuario
+
+Un solo registro cruza Manizales, Pereira y Cali con todas las fuentes de apoyo. Lo que identifica a una persona queda en la capa privada. Al tablero público solo sale lo agregado o anonimizado, con grupos de menos de 10 sin número exacto. La ciudadanía reporta irregularidades y esos reportes vuelven a los funcionarios.
+
+### 1. Comerciante informal
+
+Entra por el chat de la vista del comerciante. Por WhatsApp todo es simulado en la página. Por SMS el simulador web usa el backend y la línea real usa el mismo flujo (ver «Canal SMS»). Se inscribe con cédula, nombre, ciudad, qué vende y qué le pasó. El sistema lo busca en las listas antes de crear otro registro: si ya está, o su cédula es muy parecida, responde su seguimiento sin duplicar. No hay una validación de identidad contra la Registraduría en este paso. La verificación de la cédula ocurre después, en el punto de entrega, y la evidencia la revisa un funcionario antes de publicar una necesidad en el muro. Al recibir, confirma con su código LLEGÓ de un solo uso o dice que no le llegó. Después consulta su estado y responde si volvió a vender.
+
+### 2. Fuente de apoyo
+
+Alcaldías, Gobierno nacional, privados y donantes. Hoy trabaja solo en la web, en el punto de entrega. No se auto-registra ni se valida como lo haría un comerciante: las fuentes son una lista conocida del sistema. Declara lo que aporta, sigue su logística y antes de entregar consulta la cédula. La respuesta es solo sí o no a si esa persona ya tiene un apoyo de ese tipo, sin decir de quién ni de qué fuente. La entrega la registra la propia fuente y queda bloqueada si sería un duplicado. No hay un sistema automático de asignación: quién recibe lo decide la fuente con esa consulta.
+
+### 3. Funcionarios públicos
+
+Entran solo por web, tras el acceso temporal. Ven el registro único por ciudad, revisan evidencias, la lista de quienes siguen sin apoyo y los casos dudosos que necesitan decisión humana. Reciben las alertas de duplicidad y de anomalías, las disputas por resolver y los reportes de la ciudadanía agrupados por comuna. También ven la auditoría de consultas, la analítica y la bitácora sellada. Solo una cédula cancelada por muerte se bloquea sola: el resto lo decide una persona.
+
+### 4. Ciudadanía
+
+Sin registrarse, consulta la página pública con cifras agregadas y anonimizadas: cobertura por ciudad, entregas y confirmaciones por fuente, muro de necesidades sin nombres, verificación de constancias y reactivación. Puede enviar reportes anónimos, con un límite de tres por día y dispositivo, que llegan a los funcionarios. Parte de esta vista aún trabaja con el estado local del navegador: conectarla del todo a `/api/publico` sigue pendiente, como se dice en «Limitaciones» del canal SMS.
+
+### Qué se ajustó de este flujo al verificarlo
+
+| Decía el flujo | Lo que hace hoy el prototipo |
+|---|---|
+| El comerciante «se registra y se valida» | Se registra y se cruza contra las listas. La identidad no se valida en la inscripción: la cédula se verifica en la entrega y la evidencia la revisa un funcionario. |
+| La fuente «entra por los mismos canales, se registra y se valida» | La fuente trabaja solo en la web del punto de entrega y no se auto-registra. Es una lista conocida que declara, consulta y entrega. |
+| «El sistema de asignación deja la entrega registrada» | No hay asignación automática. La fuente decide con la consulta sí o no y registra la entrega. |
+| «La reactivación queda como fase futura» | Ya existe como seguimiento: tras confirmar, se pregunta si volvió a vender y eso alimenta la página pública. |
+| WhatsApp, SMS y web como canales del comerciante | Web y SMS comparten motor. WhatsApp sigue simulado en la página, sin número real. |
+
+El detalle de cada vista y el recorrido guiado de 7 pasos están en «Qué hay», más abajo.
 
 ## Cómo abrirlo
 
@@ -66,7 +101,8 @@ prototipo/
 │   └── Dockerfile
 └── back/             API en Node, sin dependencias externas
     ├── src/core.js   lógica compartida: cruce, duplicidad, agregados, privacidad
-    ├── src/store.js  estado en memoria y reglas (código LLEGÓ, disputas, reportes)
+    ├── src/store.js  estado en memoria y reglas (inscripción, código LLEGÓ, disputas, reportes)
+    ├── src/sms.js    canal SMS: flujo corto, presupuesto de salientes y adaptadores
     ├── src/anomalias.js detector de anomalías (compartido con el frontend)
     ├── src/croma.js  cliente de Croma: Registraduría y RUES
     ├── src/server.js rutas HTTP
@@ -157,6 +193,185 @@ Llegó no es solo para el sismo. Cada programa define territorio, población, ti
 de duplicidad y fecha de corte. El sismo es el programa activo; hay dos plantillas de ejemplo y
 los funcionarios pueden crear otros (pestaña Programas o `POST /api/funcionarios/programas`).
 
+## Canal SMS (prueba de concepto)
+
+### Qué demuestra
+
+Un comerciante sin datos móviles puede inscribirse y seguir su apoyo solo con mensajes de texto. El mismo motor atiende el simulador web y la línea real, así que lo que se ve en pantalla es lo que pasa por SMS. Todo trabaja con datos ficticios. Si esto creciera, un operador oficial podría reemplazar al proveedor de SMS sin tocar la lógica del registro.
+
+```mermaid
+flowchart LR
+  A["Celular del comerciante<br/>sin datos móviles"] -->|"SMS"| B["Red celular"]
+  B --> C["Plataforma SMS<br/>InfiniReach"]
+  C -->|"SMS saliente por su línea"| D["Celular y SIM<br/>de la plataforma"]
+  D -->|"SMS entrante"| C
+  C -->|"Webhook POST /api/sms/entrante"| E["Túnel Cloudflare<br/>llego.alinedlabs.co"]
+  E --> F["nginx<br/>front, puerto 8080"]
+  F -->|"/api proxificado"| G["Backend Node"]
+  G --> H["sms.js<br/>máquina de estados"]
+  H --> I["store.js y core.js<br/>registro único"]
+  H --> J["Presupuesto SMS<br/>data/sms-budget.json"]
+  I --> K["Bitácora<br/>actos sin datos personales"]
+  L["Simulador web<br/>vista Comerciante"] -.->|"POST /api/sms/simulado<br/>sin SMS real ni cuota"| F
+```
+
+La respuesta recorre el camino inverso. Solo sale un SMS si el presupuesto lo permite, como se explica abajo.
+
+### Una inscripción completa
+
+```mermaid
+sequenceDiagram
+  participant C as Celular del comerciante
+  participant P as Plataforma SMS
+  participant W as Webhook en server.js
+  participant S as sms.js
+  participant R as store.js
+  participant B as Presupuesto
+  C->>P: SMS HOLA
+  P->>W: POST con cuerpo crudo y firma
+  W->>W: Verifica la firma HMAC
+  W->>S: procesar mensaje
+  S->>S: Descarta id repetido
+  S-->>C: Pide autorización Ley 1581
+  Note over S,B: Antes de enviar chequea el presupuesto
+  C->>P: SMS 1
+  P->>W: POST firmado
+  S-->>C: Pide cédula, nombre y ciudad
+  C->>P: SMS con sus datos
+  P->>W: POST firmado
+  S->>R: Busca la cédula sin duplicar
+  S-->>C: Pide qué vende y qué le pasó
+  C->>P: SMS con actividad y daño
+  P->>W: POST firmado
+  S->>R: inscribir y cruzar listas
+  R-->>S: Seguimiento LG-xxxx
+  S->>B: Chequea presupuesto y tope
+  S-->>C: Cierre con su LG-xxxx
+  Note over S,B: Presupuesto agotado, no se envía y el webhook responde 200
+```
+
+Por defecto la inscripción toma cuatro respuestas. Si la cédula ya está o es muy parecida, se responde su seguimiento sin crear otro registro.
+
+### Estados de la conversación
+
+En el código los estados se llaman `consent`, `datos`, `venta` y `registrado`. El estado `registrado` es el menú. Confirmar un código no es un estado aparte: se atiende dentro del menú.
+
+```mermaid
+stateDiagram-v2
+  state "Sin sesión" as SinSesion
+  state "Consentimiento" as Consentimiento
+  state "Datos" as Datos
+  state "Actividad" as Actividad
+  state "Registrado o menú" as Menu
+  state "Baja" as BajaSt
+  [*] --> SinSesion
+  SinSesion --> Consentimiento: cualquier mensaje
+  Consentimiento --> Datos: responde 1 o sí
+  Consentimiento --> SinSesion: responde 2 o no
+  Datos --> Datos: datos incompletos
+  Datos --> Menu: cédula ya registrada
+  Datos --> Actividad: cédula nueva
+  Actividad --> Actividad: falta el daño
+  Actividad --> Menu: inscripción creada
+  Menu --> Menu: ESTADO, REPORTAR o AYUDA
+  Menu --> Menu: código de 4 dígitos
+  Menu --> Menu: NO, no me llegó
+  Menu --> BajaSt: BAJA
+  BajaSt --> Consentimiento: HOLA o INICIO
+```
+
+La sesión dura 30 minutos sin actividad. Su clave es el HMAC del número, no el número en claro.
+
+### Comandos SMS
+
+| Comando | Qué hace | Función del store |
+|---|---|---|
+| Cualquier texto sin sesión | Pide autorización de datos | Ninguna |
+| `1` | Acepta y pide cédula, nombre y ciudad | Ninguna |
+| `2` | Rechaza y borra la sesión | Ninguna |
+| `cédula, nombre, ciudad` | Busca duplicados y sigue la inscripción | `C.lookup` en core.js |
+| `actividad, daño` | Crea el registro y devuelve LG-xxxx | `inscribir` |
+| `ESTADO` | Cuenta apoyos, confirmados y pendientes | Lee `st.deliveries` directo |
+| `REPORTAR texto` | Abre un reporte anónimo | `reportar` |
+| `AYUDA` | Lista los comandos cortos | Ninguna |
+| Código de 4 dígitos | Confirma la entrega pendiente reciente | `confirmar` |
+| `NO` | Marca que la entrega no llegó | `disputar` |
+| `BAJA` | Borra la sesión y deja de responder | Ninguna |
+| `HOLA` o `INICIO` tras BAJA | Vuelve a pedir autorización | Ninguna |
+
+### Diseño para una cuota limitada
+
+El plan de prueba permite 100 mensajes en total. El código defiende esa cuota en cuatro capas:
+
+- **Presupuesto global:** 85 salientes por defecto (`SMS_BUDGET_MAX`). El contador se guarda en `back/data/sms-budget.json` con escritura atómica, así sobrevive a reinicios. Si el archivo no existe, parte de `SMS_BUDGET_USED`, que por defecto es 0.
+- **Tope por número:** 12 salientes por defecto (`SMS_MAX_PER_NUMBER`), contados por el hash del número.
+- **Flujo corto:** cuatro respuestas por inscripción y comandos de una palabra. Ningún saliente sale sin ser respuesta, salvo el código LLEGÓ de una entrega registrada con teléfono, que es un solo SMS.
+- **Un solo segmento:** cada respuesta se normaliza con `gsm7()` y se recorta a 160 caracteres. Sin tildes, sin ñ y sin emojis, para que no se parta en dos mensajes.
+
+Agotado el presupuesto o el tope, no se envía nada, queda un aviso en el log y el webhook igual responde 200. El simulador web nunca descuenta cuota, aunque sí tiene su propio límite de 30 mensajes por hora y navegador.
+
+### Seguridad y privacidad
+
+- **Firma del webhook:** `X-Webhook-Signature` es HMAC-SHA256 sobre los bytes crudos del cuerpo, con `SMS_SECRET`. Se acepta en hex, base64 o con prefijo `sha256=`, y se compara con `crypto.timingSafeEqual`. Si no coincide, responde 401 y el log no incluye el cuerpo. El cuerpo se lee crudo antes de parsear, solo en esta ruta.
+- **Números protegidos:** la sesión y los topes usan HMAC del número. El número solo se guarda cifrado con AES-256-GCM dentro de la sesión, cuando hace falta para enviar el código, y nunca en claro en logs, bitácora ni eventos.
+- **Consentimiento:** el primer mensaje avisa que es un prototipo con datos ficticios y pide autorización según la Ley 1581. Sin un sí no se inscribe a nadie.
+- **Frecuencia:** máximo 20 mensajes entrantes por hora y número. Los reportes por SMS heredan el límite del store, tres por día.
+- **Idempotencia:** un mensaje con un id ya procesado se ignora. Sin id, se usa el hash de número, texto y hora.
+- **BAJA:** borra la sesión y el sistema deja de responder a ese número hasta que escriba HOLA o INICIO.
+
+### Cómo probarlo
+
+**a) Simulador web, sin gastar cuota.** Abre la vista Comerciante, elige «SMS, sin datos» y escribe HOLA. Si la API está conectada, cada mensaje va a `POST /api/sms/simulado`. Sin API, la página conserva su simulación local.
+
+**b) Línea real, con cuidado.** Escribe HOLA al número configurado en `SMS_REAL` en `front/app.js`. Hoy esa variable está vacía en el repo, así que la página solo muestra el aviso de mensajes limitados. Cada respuesta real puede descontar cuota: prueba solo el flujo mínimo.
+
+**c) Webhook firmado con curl.** El cuerpo debe llegar byte a byte igual al firmado:
+
+```sh
+CUERPO='{"from":"3001234567","message":"HOLA","id":"w-1"}'
+FIRMA=$(printf '%s' "$CUERPO" | openssl dgst -sha256 -hmac "$SMS_SECRET" | awk '{print $NF}')
+curl -X POST https://llego.alinedlabs.co/api/sms/entrante -H 'Content-Type: application/json' \
+  -H "X-Webhook-Signature: $FIRMA" -d "$CUERPO"
+```
+
+**d) Presupuesto restante.** Con la sesión del jurado en `$TOKEN`:
+
+```sh
+curl localhost:8080/api/sms/presupuesto -H "Authorization: Bearer $TOKEN"
+```
+
+Responde `{usados, maximo, restantes}`. Sin sesión responde 401.
+
+### Variables de entorno
+
+| Variable | Para qué sirve | Por defecto |
+|---|---|---|
+| `SMS_PROVIDER` | Proveedor: `simulado`, `infinireach` o `capcom6` | `simulado` |
+| `SMS_SECRET` | Firma del webhook y claves de sesión y cifrado | Vacío |
+| `SMS_API_TOKEN` | Credencial de envío del proveedor | Vacío |
+| `SMS_SEND_URL` | Dirección de envío del proveedor | Vacío |
+| `SMS_SEND_AUTH_HEADER` | Cabecera de autenticación del envío | `Authorization` |
+| `SMS_SEND_AUTH_PREFIX` | Prefijo de esa cabecera | `Bearer` |
+| `SMS_SEND_BODY` | Plantilla JSON con `{to}` y `{text}` | La del proveedor |
+| `SMS_BUDGET_MAX` | Tope global de SMS salientes | `85` |
+| `SMS_BUDGET_USED` | Valor inicial si no hay archivo | `0` |
+| `SMS_BUDGET_FILE` | Archivo del contador | `data/sms-budget.json` |
+| `SMS_MAX_PER_NUMBER` | Tope de salientes por número | `12` |
+| `SMS_DEBUG_PAYLOAD` | Registrar los primeros 5 webhooks sin secretos | `0` |
+| `TUNNEL_TOKEN` | Token del túnel de Cloudflare | Vacío |
+
+### Limitaciones y camino a producción
+
+Lo que hoy es prueba y no debe venderse como terminado:
+
+- **Adaptadores sin confirmar:** `infinireach` se escribió con valores por defecto parametrizables porque la guía oficial de envío no se pegó en el repo. `capcom6` existe solo como plantilla de cuerpo para la app SMS Gateway for Android y no se probó contra un teléfono real.
+- **Formato del webhook sin documentar:** el extractor busca el número y el texto entre claves candidatas, también anidadas. Los campos reales se documentarán tras los primeros mensajes con `SMS_DEBUG_PAYLOAD=1`.
+- **Tablero público no conectado:** la vista del comerciante sí usa `/api/sms/simulado`, pero Ciudadanía y Funcionarios siguen con su estado local. Lo hecho por SMS real no se refleja todavía en esos tableros.
+- **Estado en memoria:** registros, sesiones y límites por hora viven en el proceso. Un reinicio los borra y solo sobrevive el contador de presupuesto.
+- **Un solo equipo con el túnel:** con el mismo token en dos máquinas, Cloudflare repartiría el tráfico entre estados distintos. Antes de usar la máquina de respaldo hay que bajar el túnel en la principal.
+- **Dependencia del celular y del túnel:** la línea depende de un teléfono encendido con su SIM y del túnel activo. El tramo público va por HTTPS de Cloudflare y adentro de Docker viaja en claro hasta nginx.
+
+Para producción haría falta un código corto o un proveedor oficial con contrato, una base de datos en vez de memoria, guardar los números cifrados fuera de la sesión, autenticar al operador que registra entregas y una cuota contratada según el volumen real.
 ## API
 
 | Método | Ruta | Para qué |
@@ -171,7 +386,10 @@ los funcionarios pueden crear otros (pestaña Programas o `POST /api/funcionario
 | POST | `/api/reportes` | Reporte anónimo (máximo 3 por dispositivo al día) |
 | POST | `/api/login` | Acceso temporal: `{"usuario", "clave"}` devuelve un token de sesión (429 tras 10 fallos) |
 | POST | `/api/consultas` | Fuente de apoyo: ¿ya tiene un apoyo de este tipo? Responde solo sí o no |
-| POST | `/api/entregas` | Registrar una entrega; genera el código LLEGÓ (en modo demo viene en la respuesta) |
+| POST | `/api/entregas` | Registrar una entrega; genera el código LLEGÓ (en modo demo viene en la respuesta; con `telefono` además sale por SMS) |
+| POST | `/api/sms/entrante` | Webhook SMS firmado (HMAC `X-Webhook-Signature`); responde 200 aunque no haya cuota |
+| POST | `/api/sms/simulado` | Simulador web: `{de, texto}` → `{respuesta}`, sin gastar cuota |
+| GET | `/api/sms/presupuesto` | Cuota SMS: `{usados, maximo, restantes}` (funcionarios) |
 | POST | `/api/entregas/espejo` | Solo demo: refleja en la API una entrega hecha en la interfaz (sin cédula) para poder seguirla |
 | POST | `/api/entregas/:id/confirmar` | Confirmar con el código que dicta el comerciante |
 | POST | `/api/entregas/:id/sin-confirmar` | Cerrar la entrega sin código |
@@ -212,7 +430,7 @@ el resto de vistas a estas rutas es el siguiente paso.
     evidencia se revisó y quién lo dio), «Sigue un apoyo» (portada, segunda sección: con el botón «Probar con un apoyo de ejemplo»), reportes
     anónimos (límite de 3 por día y dispositivo) y guía de dónde denunciar. Los grupos de menos de 10
     personas no se publican con su número exacto.
-  - **Comerciante**: simulador de WhatsApp y SMS. Se inscribe, pide lo que necesita con una foto
+  - **Comerciante**: simulador de WhatsApp (local) y SMS (usa `/api/sms/simulado` si la API está conectada, si no local). Se inscribe, pide lo que necesita con una foto
     que solo ve el funcionario, recibe el código LLEGÓ de un solo uso al recibir, puede reclamar
     «Esto no me llegó» (la entrega queda en disputa), responde si volvió a vender y calcula cuánto
     vender al día.
@@ -235,5 +453,8 @@ cédula → entrega → código LLEGÓ → verificación pública.
 
 ## Pendiente
 
-- WhatsApp y SMS están simulados en la página.
+- WhatsApp sigue simulado en la página; el SMS sale por el proveedor configurado (simulado por defecto).
+- Confirmar el adaptador InfiniReach contra su guía «Send via API» y documentar los campos reales del webhook tras el primer mensaje (ver «Canal SMS»).
+- Llenar `SMS_REAL` en `front/app.js` cuando se contrate el número de prueba.
+- Conectar el tablero público a `/api/publico` para ver la actividad creada por SMS.
 - El login es temporal (credenciales en el código); antes de un uso real hay que cambiarlo por usuarios institucionales.

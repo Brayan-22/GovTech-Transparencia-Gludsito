@@ -83,6 +83,7 @@
     'Censo Alcaldía de Cali': { kind: 'censo', city: 'Cali' },
     'Listado Fundación Reactiva': { kind: 'privado', city: null },
     'Inscripción por WhatsApp': { kind: 'canal', city: null },
+    'Inscripción por SMS': { kind: 'canal', city: null },
     'Inscripción en punto de entrega': { kind: 'canal', city: null }
   };
   const GIVERS = ['Alcaldía de Manizales', 'Alcaldía de Pereira', 'Alcaldía de Cali', 'MinTIC', 'Fundación Reactiva', 'Cámara de Comercio'];

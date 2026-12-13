@@ -5,6 +5,7 @@ const crypto = require('node:crypto');
 const S = require('./store.js');
 const C = require('./core.js');
 const L = require('./login.js');
+const SMS = require('./sms.js');
 
 const PORT = Number(process.env.PORT) || 3000;
 // Modo demo: la respuesta de una entrega incluye el código LLEGÓ para poder probar sin WhatsApp.
@@ -19,6 +20,7 @@ const DATOS_FILE = path.join(__dirname, '..', 'data', 'datos-reales.json');
 const datosReales = () => { try { return JSON.parse(fs.readFileSync(DATOS_FILE, 'utf8')); } catch { return null; } };
 
 const st = S.createStore();
+const sms = SMS.createSms({ store: st });
 // Cada cuántos minutos se sella en Bitcoin la huella de la bitácora (si hubo actos nuevos).
 const SELLO_MIN = Math.max(1, Number(process.env.SELLO_MINUTOS) || 30);
 
@@ -49,6 +51,15 @@ const authorized = req => {
 };
 // Identificador del dispositivo para el límite de reportes y de login: un hash, nunca la IP en claro.
 const clientId = req => crypto.createHash('sha256').update(L.clientIp(req)).digest('hex').slice(0, 16);
+// Cuerpo crudo (bytes) para verificar la firma del webhook SMS antes de parsear.
+function readRaw(req) {
+  return new Promise((resolve, reject) => {
+    let size = 0; const chunks = [];
+    req.on('data', c => { size += c.length; if (size > MAX_BODY) { reject(Object.assign(new Error('Cuerpo demasiado grande'), { status: 413 })); req.destroy(); } else chunks.push(c); });
+    req.on('end', () => resolve(Buffer.concat(chunks)));
+    req.on('error', reject);
+  });
+}
 
 // Límite de la consulta pública de constancias: cada código inexistente cuenta como un fallo y, pasado el
 // máximo, el cliente queda bloqueado un rato (ni con un código bueno). Frena el barrido de códigos.
@@ -105,7 +116,43 @@ const routes = [
   ['POST', /^\/api\/reportes$/, async (req, res) => out(res, S.reportar(st, await readJson(req), clientId(req)), 201)],
   // Fuentes de apoyo
   ['POST', /^\/api\/consultas$/, async (req, res) => out(res, S.consulta(st, await readJson(req))), true],
-  ['POST', /^\/api\/entregas$/, async (req, res) => out(res, await S.entregar(st, await readJson(req), DEMO), 201), true],
+  ['POST', /^\/api\/entregas$/, async (req, res) => {
+    const b = await readJson(req);
+    const r = await S.entregar(st, b, DEMO);
+    // Teléfono opcional: el código LLEGÓ sale por SMS (1 mensaje) además del respaldo demo.
+    if (!r.error && b.telefono && r.estado === 'pendiente_codigo') {
+      const del = st.deliveries.find(d => d.id === r.id);
+      if (del && del.otp) {
+        const e = await sms.enviarCodigo(String(b.telefono), del.otp, { uid: st.ridToUid[del.rid], entregaId: del.id, ciudad: del.city });
+        r.sms = e.enviado ? 'enviado' : ('no_enviado:' + (e.motivo || 'simulado'));
+      }
+    }
+    return out(res, r, 201);
+  }, true],
+  // Canal SMS: webhook real (firma HMAC), simulador web (siempre simulado) y presupuesto.
+  ['POST', /^\/api\/sms\/entrante$/, async (req, res) => {
+    const raw = await readRaw(req);
+    if (!SMS.verificarFirma(raw, req.headers['x-webhook-signature'] || '', process.env.SMS_SECRET || '')) {
+      console.log('SMS: firma del webhook no válida.');
+      return send(res, 401, { error: 'Firma no válida.' });
+    }
+    let cuerpo = null;
+    try { cuerpo = JSON.parse(raw.toString('utf8')); } catch { return send(res, 400, { error: 'JSON no válido.' }); }
+    sms.debugPayload(cuerpo, req.headers);
+    const { de, texto, id } = SMS.extraer(cuerpo);
+    if (!de || !texto) return send(res, 200, { ok: true, ignorado: true });
+    const r = await sms.procesar({ de, texto, id });
+    return send(res, 200, { ok: true, enviado: r.enviado });
+  }],
+  ['POST', /^\/api\/sms\/simulado$/, async (req, res) => {
+    const b = await readJson(req);
+    const lim = sms.limiteSimulador(clientId(req));
+    if (lim.error) return send(res, lim.status, { error: lim.error });
+    const de = 'SIM-' + String(b.de || 'web').replace(/[^A-Za-z0-9-]/g, '').slice(0, 32);
+    const r = await sms.procesar({ de, texto: String(b.texto || ''), simular: true });
+    return send(res, 200, { respuesta: r.respuesta });
+  }],
+  ['GET', /^\/api\/sms\/presupuesto$/, (req, res) => send(res, 200, sms.presupuesto()), true],
   // Solo demo: refleja en la API una entrega que la página simuló en el navegador (ver store.entregarEspejo).
   ['POST', /^\/api\/entregas\/espejo$/, async (req, res) => out(res, S.entregarEspejo(st, await readJson(req), DEMO), 201), true],
   ['POST', /^\/api\/entregas\/(E\d+)\/confirmar$/, async (req, res, m) => out(res, S.confirmar(st, m[1], (await readJson(req)).codigo)), true],

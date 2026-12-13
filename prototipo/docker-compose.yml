@@ -20,6 +20,19 @@ services:
       # Bitácora: minutos entre sellos en Bitcoin (OpenTimestamps). OTS_DESACTIVADO=1 la deja local.
       SELLO_MINUTOS: ${SELLO_MINUTOS:-30}
       OTS_DESACTIVADO: ${OTS_DESACTIVADO:-0}
+      # Canal SMS (InfiniReach; capcom6 como respaldo). Sin configurar: modo simulado.
+      SMS_PROVIDER: ${SMS_PROVIDER:-simulado}
+      SMS_SECRET: ${SMS_SECRET:-}
+      SMS_API_TOKEN: ${SMS_API_TOKEN:-}
+      SMS_SEND_URL: ${SMS_SEND_URL:-}
+      SMS_SEND_AUTH_HEADER: ${SMS_SEND_AUTH_HEADER:-Authorization}
+      SMS_SEND_AUTH_PREFIX: ${SMS_SEND_AUTH_PREFIX:-Bearer}
+      SMS_SEND_BODY: ${SMS_SEND_BODY:-}
+      SMS_BUDGET_MAX: ${SMS_BUDGET_MAX:-85}
+      SMS_BUDGET_USED: ${SMS_BUDGET_USED:-0}
+      SMS_BUDGET_FILE: ${SMS_BUDGET_FILE:-data/sms-budget.json}
+      SMS_MAX_PER_NUMBER: ${SMS_MAX_PER_NUMBER:-12}
+      SMS_DEBUG_PAYLOAD: ${SMS_DEBUG_PAYLOAD:-0}
     restart: unless-stopped
 
   front:
@@ -31,3 +44,16 @@ services:
     depends_on:
       - back
     restart: unless-stopped
+
+  # Túnel público para el webhook SMS (y la demo ante los jueces). Opcional:
+  # docker compose --profile tunnel up -d. El hostname público del túnel (Zero Trust)
+  # debe apuntar a http://front:8080. Un solo equipo con el túnel activo a la vez.
+  cloudflared:
+    image: cloudflare/cloudflared:latest
+    command: tunnel --no-autoupdate run
+    environment:
+      TUNNEL_TOKEN: ${TUNNEL_TOKEN}
+    depends_on:
+      - front
+    restart: unless-stopped
+    profiles: ["tunnel"]

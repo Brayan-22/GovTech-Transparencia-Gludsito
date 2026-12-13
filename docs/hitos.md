@@ -149,7 +149,7 @@ Lo que esta corrida muestra, sin maquillar:
 
 - Croma solo se ha probado con respuestas simuladas; falta una consulta con la llave real.
 - ClickHouse solo se ha probado con respuestas simuladas; falta la carga real con la contraseña del servicio.
-- WhatsApp es una simulación en la página; falta conectarlo a un número real.
+- WhatsApp sigue simulado en la página. El SMS ya tiene canal con webhook firmado, simulador web conectado y presupuesto de cuota (ver «Canal SMS (prueba de concepto)» en `prototipo/README.md`); falta confirmar el envío real con la guía del proveedor y llenar el número de prueba.
 - Los contratos de SECOP se filtran por palabras del objeto; un contrato para comerciantes con otra
   redacción no aparece.
 - El acceso con usuario y clave es temporal y de demostración (credenciales en el código, sesión firmada de 12 h); no sustituye una autenticación institucional.
