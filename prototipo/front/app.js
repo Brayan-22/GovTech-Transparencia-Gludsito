@@ -433,7 +433,7 @@
     return `<article class="need"><header><span class="dot">${ico(SUP_ICON[n.support] || 'store')}</span><div><b>${esc(tradeOf(n.activity))}</b><small>${esc(n.city)} · publicado ${when(n.date)}</small></div></header>
       <p class="ask">Necesita ${esc(n.label)} para volver a vender</p>
       <p class="evid">${ico('shield', 16)}<span>Verificada: ${(n.evidence || []).map(e => EVID_SHORT[e]).join(' + ')}</span></p>
-      <div class="foot2">${o ? `<span class="tag ${o.stage >= 4 ? 'ok' : 'info'}">${ico(o.stage >= 4 ? 'check' : 'truck', 16)} ${esc(o.donor)} · ${o.stage >= 4 ? 'confirmado con código LLEGÓ' : STAGE_SHORT[o.stage].toLowerCase()}</span><button class="linkbtn" data-act="vtry" data-code="${esc(o.code)}" style="padding:4px 0;min-height:36px">${esc(o.code)}</button>` : act ? `<span class="tag warm">Sin donante todavía</span><button class="btn sm" data-act="donate" data-n="${esc(n.id)}">${ico('heart', 18)} Quiero donar esto</button>` : '<span class="tag warm">Sin donante todavía</span>'}</div></article>`;
+      <div class="foot2">${o ? `<span class="tag ${o.stage >= 4 ? 'ok' : 'info'}">${ico(o.stage >= 4 ? 'check' : 'truck', 16)} ${esc(o.donor)} · ${o.stage >= 4 ? 'confirmado con código LLEGÓ' : STAGE_SHORT[o.stage].toLowerCase()}</span><button class="linkbtn" data-act="vtry" data-code="${esc(o.code)}" style="padding:4px 0">${esc(o.code)}</button>` : act ? `<span class="tag warm">Sin donante todavía</span><button class="btn sm" data-act="donate" data-n="${esc(n.id)}">${ico('heart', 18)} Quiero donar esto</button>` : '<span class="tag warm">Sin donante todavía</span>'}</div></article>`;
   }
   function muroSec() {
     const ns = S.needs.filter(n => inCity(n.city));
