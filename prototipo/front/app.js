@@ -10,7 +10,7 @@
   const SEED = 2026;
   const DEMO_ID = '9001234567';
   // Número real del canal SMS (se llena al contratarlo; vacío = solo simulador web).
-  const SMS_REAL = '';
+  const SMS_REAL = '+57 304 673 7700';
   const $ = s => document.querySelector(s);
   // ---------- acceso abierto ----------
   // No hay pantalla de entrada: la página pide sola una sesión de invitado (POST /api/sesion, solo en
@@ -271,7 +271,7 @@
           <li><i aria-hidden="true">${ico('check', 20)}</i><span><b>Recibe y confirma</b> con su código LLEGÓ</span></li>
           <li><i aria-hidden="true">${ico('eye', 20)}</i><span><b>Cualquiera lo sigue</b>, sin ver nombres ni cédulas</span></li>
         </ol>
-        <div class="row"><a class="btn sun" href="#comerciante">${ico('chat')} Inscribir mi negocio por WhatsApp</a>${API.ok ? `<button class="btn line nw" data-act="jump" data-to="s-sigue">${ico('shield', 18)} Sigue un apoyo</button>` : ''}<button class="btn line" data-act="jump" data-to="s-donar">${ico('heart')} Quiero donar<span class="arr" aria-hidden="true">${ico('arrow', 18)}</span></button></div>
+        <div class="row"><a class="btn sun" href="https://wa.me/573115950596?text=HOLA" target="_blank" rel="noopener">${ico('chat')} Inscribir mi negocio por WhatsApp</a><a class="btn line" href="#comerciante">Probar sin celular</a>${API.ok ? `<button class="btn line nw" data-act="jump" data-to="s-sigue">${ico('shield', 18)} Sigue un apoyo</button>` : ''}<button class="btn line" data-act="jump" data-to="s-donar">${ico('heart')} Quiero donar<span class="arr" aria-hidden="true">${ico('arrow', 18)}</span></button></div>
         <button class="linkbtn" data-act="report" style="margin-top:6px">${ico('mega', 18)} Reportar algo raro, sin dar mi nombre</button>
       </div>
       <div class="hnow">

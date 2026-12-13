@@ -40,6 +40,10 @@ services:
       SMS_BUDGET_FILE: ${SMS_BUDGET_FILE:-data/sms-budget.json}
       SMS_MAX_PER_NUMBER: ${SMS_MAX_PER_NUMBER:-12}
       SMS_DEBUG_PAYLOAD: ${SMS_DEBUG_PAYLOAD:-0}
+      KAPSO_API_KEY: ${KAPSO_API_KEY:-}
+      KAPSO_PHONE_NUMBER_ID: ${KAPSO_PHONE_NUMBER_ID:-}
+      KAPSO_WEBHOOK_SECRET: ${KAPSO_WEBHOOK_SECRET:-}
+      WHATSAPP_MAX: ${WHATSAPP_MAX:-300}
     restart: unless-stopped
 
   front:

@@ -108,9 +108,9 @@ variable "ssm_secrets" {
   validation {
     condition = alltrue([
       for s in var.ssm_secrets :
-      contains(["FUNCIONARIOS_TOKEN", "CROMA_API_KEY", "CLICKHOUSE_URL", "CLICKHOUSE_PASSWORD", "CLICKHOUSE_SALT", "LLEGO_USUARIOS", "LLEGO_CODIGOS_SECRETO", "SMS_SECRET", "SMS_API_TOKEN", "CLAUDE_API_KEY"], s)
+      contains(["FUNCIONARIOS_TOKEN", "CROMA_API_KEY", "CLICKHOUSE_URL", "CLICKHOUSE_PASSWORD", "CLICKHOUSE_SALT", "LLEGO_USUARIOS", "LLEGO_CODIGOS_SECRETO", "SMS_SECRET", "SMS_API_TOKEN", "KAPSO_API_KEY", "KAPSO_WEBHOOK_SECRET", "CLAUDE_API_KEY"], s)
     ])
-    error_message = "Valores permitidos: FUNCIONARIOS_TOKEN, CROMA_API_KEY, CLICKHOUSE_URL, CLICKHOUSE_PASSWORD, CLICKHOUSE_SALT, LLEGO_USUARIOS, LLEGO_CODIGOS_SECRETO, SMS_SECRET, SMS_API_TOKEN, CLAUDE_API_KEY."
+    error_message = "Valores permitidos: FUNCIONARIOS_TOKEN, CROMA_API_KEY, CLICKHOUSE_URL, CLICKHOUSE_PASSWORD, CLICKHOUSE_SALT, LLEGO_USUARIOS, LLEGO_CODIGOS_SECRETO, SMS_SECRET, SMS_API_TOKEN, KAPSO_API_KEY, KAPSO_WEBHOOK_SECRET, CLAUDE_API_KEY."
   }
 }
 
@@ -179,6 +179,20 @@ variable "sms_debug_payload" {
   description = "Registra en los logs el cuerpo de los webhooks entrantes (SMS_DEBUG_PAYLOAD=1). Solo para depurar: puede incluir números de teléfono."
   type        = bool
   default     = false
+}
+
+# ---------- Canal WhatsApp (Kapso) ----------
+
+variable "kapso_phone_number_id" {
+  description = "ID del número de WhatsApp en Kapso (KAPSO_PHONE_NUMBER_ID). Vacío: WhatsApp simulado, no se define la variable. Los secretos KAPSO_API_KEY y KAPSO_WEBHOOK_SECRET van en ssm_secrets."
+  type        = string
+  default     = ""
+}
+
+variable "whatsapp_max" {
+  description = "Máximo de mensajes de WhatsApp por conversación o número (WHATSAPP_MAX)."
+  type        = number
+  default     = 300
 }
 
 variable "log_retention_days" {

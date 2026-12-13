@@ -235,11 +235,8 @@ sequenceDiagram
   W->>W: Verifica la firma HMAC
   W->>S: procesar mensaje
   S->>S: Descarta id repetido
-  S-->>C: Pide autorización Ley 1581
+  S-->>C: Aviso de prototipo, Ley 1581 y pide cédula, nombre y ciudad
   Note over S,B: Antes de enviar chequea el presupuesto
-  C->>P: SMS 1
-  P->>W: POST firmado
-  S-->>C: Pide cédula, nombre y ciudad
   C->>P: SMS con sus datos
   P->>W: POST firmado
   S->>R: Busca la cédula sin duplicar
@@ -253,24 +250,22 @@ sequenceDiagram
   Note over S,B: Presupuesto agotado, no se envía y el webhook responde 200
 ```
 
-Por defecto la inscripción toma cuatro respuestas. Si la cédula ya está o es muy parecida, se responde su seguimiento sin crear otro registro.
+Por defecto la inscripción toma tres respuestas: HOLA (el aviso de prototipo y la autorización llegan en el mismo SMS que pide los datos), los datos y la actividad con el daño. Si la cédula ya está o es muy parecida, se responde su seguimiento sin crear otro registro.
 
 ### Estados de la conversación
 
-En el código los estados se llaman `consent`, `datos`, `venta` y `registrado`. El estado `registrado` es el menú. Confirmar un código no es un estado aparte: se atiende dentro del menú.
+En el código los estados se llaman `datos`, `venta` y `registrado`. El estado `registrado` es el menú. Confirmar un código no es un estado aparte: se atiende dentro del menú.
 
 ```mermaid
 stateDiagram-v2
   state "Sin sesión" as SinSesion
-  state "Consentimiento" as Consentimiento
   state "Datos" as Datos
   state "Actividad" as Actividad
   state "Registrado o menú" as Menu
   state "Baja" as BajaSt
   [*] --> SinSesion
-  SinSesion --> Consentimiento: cualquier mensaje
-  Consentimiento --> Datos: responde 1 o sí
-  Consentimiento --> SinSesion: responde 2 o no
+  SinSesion --> Datos: cualquier mensaje (aviso, Ley 1581 y pedido de datos)
+  Datos --> SinSesion: responde 2 o no
   Datos --> Datos: datos incompletos
   Datos --> Menu: cédula ya registrada
   Datos --> Actividad: cédula nueva
@@ -280,7 +275,7 @@ stateDiagram-v2
   Menu --> Menu: código de 4 dígitos
   Menu --> Menu: NO, no me llegó
   Menu --> BajaSt: BAJA
-  BajaSt --> Consentimiento: HOLA o INICIO
+  BajaSt --> Datos: HOLA o INICIO
 ```
 
 La sesión dura 30 minutos sin actividad. Su clave es el HMAC del número, no el número en claro.
@@ -289,9 +284,8 @@ La sesión dura 30 minutos sin actividad. Su clave es el HMAC del número, no el
 
 | Comando | Qué hace | Función del store |
 |---|---|---|
-| Cualquier texto sin sesión | Pide autorización de datos | Ninguna |
-| `1` | Acepta y pide cédula, nombre y ciudad | Ninguna |
-| `2` | Rechaza y borra la sesión | Ninguna |
+| Cualquier texto sin sesión | Avisa que es prototipo con datos ficticios, indica que enviar los datos autoriza su uso (Ley 1581) y pide cédula, nombre y ciudad | Ninguna |
+| `2` o `NO` (al pedir los datos) | No autoriza: borra la sesión | Ninguna |
 | `cédula, nombre, ciudad` | Busca duplicados y sigue la inscripción. Si la cédula (o una parecida) ya está inscrita desde otro número, no da seguimiento y borra la sesión | `C.lookup` en core.js |
 | `actividad, daño` | Crea el registro y devuelve LG-xxxx | `inscribir` |
 | `ESTADO` | Cuenta apoyos, confirmados y pendientes | Lee `st.deliveries` directo |
@@ -300,7 +294,7 @@ La sesión dura 30 minutos sin actividad. Su clave es el HMAC del número, no el
 | Código de 4 dígitos | Confirma la entrega pendiente reciente | `confirmar` |
 | `NO` | Marca que la entrega no llegó | `disputar` |
 | `BAJA` | Borra la sesión y deja de responder | Ninguna |
-| `HOLA` o `INICIO` tras BAJA | Vuelve a pedir autorización | Ninguna |
+| `HOLA` o `INICIO` tras BAJA | Vuelve a mostrar el aviso y pedir los datos | Ninguna |
 
 ### Diseño para una cuota limitada
 
@@ -308,7 +302,7 @@ El plan de prueba permite 100 mensajes en total. El código defiende esa cuota e
 
 - **Presupuesto global:** 85 salientes por defecto (`SMS_BUDGET_MAX`). El contador se guarda en `back/data/sms-budget.json` con escritura atómica, así sobrevive a reinicios. Si el archivo no existe, parte de `SMS_BUDGET_USED`, que por defecto es 0.
 - **Tope por número:** 12 salientes por defecto (`SMS_MAX_PER_NUMBER`), contados por el hash del número.
-- **Flujo corto:** cuatro respuestas por inscripción y comandos de una palabra. Ningún saliente sale sin ser respuesta, salvo el código LLEGÓ de una entrega registrada con teléfono, que es un solo SMS.
+- **Flujo corto:** tres respuestas por inscripción y comandos de una palabra. Ningún saliente sale sin ser respuesta, salvo el código LLEGÓ de una entrega registrada con teléfono, que es un solo SMS.
 - **Un solo segmento:** cada respuesta se normaliza con `gsm7()` y se recorta a 160 caracteres. Sin tildes, sin ñ y sin emojis, para que no se parta en dos mensajes.
 
 La cuota se reserva antes de llamar al proveedor y no se devuelve si el envío falla: un timeout o un 5xx pueden haber cobrado el SMS. Agotado el presupuesto o el tope, no se envía nada, queda un aviso en el log y el webhook igual responde 200. El simulador web nunca descuenta cuota, aunque sí tiene su propio límite de 30 mensajes por hora y navegador.
@@ -317,7 +311,7 @@ La cuota se reserva antes de llamar al proveedor y no se devuelve si el envío f
 
 - **Firma del webhook:** `X-Webhook-Signature` es HMAC-SHA256 sobre los bytes crudos del cuerpo, con `SMS_SECRET`. Se acepta en hex, base64 o con prefijo `sha256=`, y se compara con `crypto.timingSafeEqual`. Si no coincide, responde 401 y el log no incluye el cuerpo. El cuerpo se lee crudo antes de parsear, solo en esta ruta.
 - **Números protegidos:** la sesión y los topes usan HMAC del número. El número solo se guarda cifrado con AES-256-GCM dentro de la sesión, cuando hace falta para enviar el código, y nunca en claro en logs, bitácora ni eventos.
-- **Consentimiento:** el primer mensaje avisa que es un prototipo con datos ficticios y pide autorización según la Ley 1581. Sin un sí no se inscribe a nadie.
+- **Consentimiento:** el primer mensaje avisa que es un prototipo con datos ficticios, que enviar los datos autoriza su uso según la Ley 1581 y que `2` es no autorizar. Quien responde `2` o `NO` no queda inscrito.
 - **Frecuencia:** máximo 20 mensajes entrantes por hora y número. Los reportes por SMS heredan el límite del store, tres por día.
 - **Idempotencia:** un mensaje real con un id ya procesado se ignora. Sin id, se ignora el mismo texto del mismo número solo dentro de una ventana de 2 minutos. El simulador web no se deduplica.
 - **BAJA:** borra la sesión y el sistema deja de responder a ese número hasta que escriba HOLA o INICIO.
@@ -326,7 +320,7 @@ La cuota se reserva antes de llamar al proveedor y no se devuelve si el envío f
 
 **a) Simulador web, sin gastar cuota.** Abre la vista Comerciante, elige «SMS, sin datos» y escribe HOLA. Si la API está conectada, cada mensaje va a `POST /api/sms/simulado`. Sin API, la página conserva su simulación local.
 
-**b) Línea real, con cuidado.** Escribe HOLA al número configurado en `SMS_REAL` en `front/app.js`. Hoy esa variable está vacía en el repo, así que la página solo muestra el aviso de mensajes limitados. Cada respuesta real puede descontar cuota: prueba solo el flujo mínimo.
+**b) Línea real, con cuidado.** Escribe HOLA al número configurado en `SMS_REAL` en `front/app.js`. Hoy vale `+57 304 673 7700`, la línea real, y la vista Comerciante la muestra. Cada respuesta real puede descontar cuota: prueba solo el flujo mínimo.
 
 **c) Webhook firmado con curl.** El cuerpo debe llegar byte a byte igual al firmado:
 
@@ -486,6 +480,5 @@ cédula → entrega → código LLEGÓ → verificación pública.
 
 - WhatsApp sigue simulado en la página; el SMS sale por el proveedor configurado (simulado por defecto).
 - Confirmar el adaptador InfiniReach contra su guía «Send via API» y documentar los campos reales del webhook tras el primer mensaje (ver «Canal SMS»).
-- Llenar `SMS_REAL` en `front/app.js` cuando se contrate el número de prueba.
 - Conectar el tablero público a `/api/publico` para ver la actividad creada por SMS.
 - El login es temporal (credenciales en el código); antes de un uso real hay que cambiarlo por usuarios institucionales.

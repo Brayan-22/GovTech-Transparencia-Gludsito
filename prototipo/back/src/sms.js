@@ -13,6 +13,8 @@ const MAX_ENTRANTES_HORA = 20;
 const MAX_SIMULADO_HORA = 30;
 // Ventana de deduplicación para mensajes reales sin id (reintentos del proveedor).
 const DEDUP_MS = 2 * 60 * 1000;
+// InfiniReach responde a la API de envío después de que el dispositivo manda el SMS: puede tardar >8 s.
+const ENVIO_TIMEOUT_MS = 20000;
 
 // Límites de gasto: el plan de prueba permite 100 mensajes en total.
 const num = (v, d) => { const n = Number(v); return Number.isFinite(n) ? n : d; };
@@ -30,6 +32,12 @@ function leerConfig(env = process.env) {
     sendAuthPrefix: (env.SMS_SEND_AUTH_PREFIX ?? 'Bearer').trim(),
     apiToken: env.SMS_API_TOKEN || '',
     sendBody: env.SMS_SEND_BODY || null, // plantilla JSON con {to} y {text}; null = la del proveedor
+    // WhatsApp por Kapso: misma conversación, otro canal. Sin llave o sin número queda simulado.
+    kapsoKey: env.KAPSO_API_KEY || '',
+    kapsoPhoneId: env.KAPSO_PHONE_NUMBER_ID || '',
+    // Proxy de Kapso hacia la Graph API de Meta: la versión va en la ruta (docs.kapso.ai, «Send a message»).
+    kapsoUrl: (env.KAPSO_API_URL || 'https://api.kapso.ai/meta/whatsapp/v24.0').replace(/\/+$/, ''),
+    waMax: Math.max(0, num(env.WHATSAPP_MAX, 300)),
   };
 }
 
@@ -94,8 +102,8 @@ function cifrarTel(secreto, numero) {
 
 const DANO_SMS = { 1: 'Perdí el puesto o local', 2: 'Perdí la mercancía', 3: 'Perdí mercancía y puesto' };
 const M = {
-  consent: 'Llego (prototipo, datos ficticios). Autoriza usar sus datos (Ley 1581)? 1 Si 2 No',
-  datos: 'Envie: cedula, nombre, ciudad (1 Manizales 2 Pereira 3 Cali). Ej: 9001234567, Rosa Perez, 3',
+  // Primer mensaje: aviso de prototipo, autorizacion (Ley 1581) y pedido de datos en un solo SMS de 160.
+  consent: 'Llego: prototipo, datos ficticios. Enviar sus datos autoriza su uso (Ley 1581). Envie cedula, nombre, ciudad (1 Manizales 2 Pereira 3 Cali). 2=no autorizo',
   dupAjena: 'Esa cedula (o una muy parecida) ya esta inscrita. Consulte desde el numero con que se inscribio o en un punto de entrega.',
   datosMal: 'Revise: cedula (solo numeros), nombre y ciudad 1, 2 o 3. Ej: 9001234567, Rosa Perez, 3',
   venta: 'Que vende y que le paso? Ej: arepas, 1 (1 puesto 2 mercancia 3 ambos)',
@@ -141,6 +149,25 @@ function e164(numero) {
 }
 const jsonEsc = s => JSON.stringify(String(s)).slice(1, -1);
 
+// Webhook de Kapso (v2): un mensaje suelto o un lote { batch: true, data: [...] }.
+// Solo mensajes entrantes de texto; lo demás (estados, salientes) se ignora.
+function extraerKapso(cuerpo) {
+  if (!cuerpo || typeof cuerpo !== 'object') return [];
+  const items = Array.isArray(cuerpo.data) ? cuerpo.data : [cuerpo];
+  const out = [];
+  for (const it of items) {
+    const m = it && it.message;
+    if (!m || typeof m !== 'object') continue;
+    const k = m.kapso || {};
+    if (k.direction && k.direction !== 'inbound') continue;
+    const texto = (m.text && typeof m.text.body === 'string' && m.text.body) || (typeof k.content === 'string' && m.type === 'text' ? k.content : '');
+    const de = m.from || (it.conversation && it.conversation.phone_number) || '';
+    if (!texto.trim() || !String(de).trim()) continue;
+    out.push({ de: String(de), texto: texto.trim(), id: m.id ? String(m.id) : '' });
+  }
+  return out;
+}
+
 function createSms({ store: st, env, fetchImpl } = {}) {
   if (!st) throw new Error('createSms necesita el store.');
   const cfg = leerConfig(env);
@@ -153,6 +180,7 @@ function createSms({ store: st, env, fetchImpl } = {}) {
   const duenos = new Map(); // uid -> Set de hashes de sesión que inscribieron a esa persona o recibieron su código
   const simulado = new Map(); // clientId -> [ts] de la última hora
   let debugN = 0;
+  let waUsados = 0;
 
   const hmacClave = clave => crypto.createHmac('sha256', cfg.secreto).update(clave).digest('hex');
   const hmacNum = numero => hmacClave(e164(numero));
@@ -214,12 +242,34 @@ function createSms({ store: st, env, fetchImpl } = {}) {
     b.usados++;
     b.porNumero[h] = (b.porNumero[h] || 0) + 1;
     guardar();
+    const t0 = Date.now();
+    const seg = () => ((Date.now() - t0) / 1000).toFixed(1);
     try {
       const auth = cfg.sendAuthPrefix ? cfg.sendAuthPrefix + ' ' + cfg.apiToken : cfg.apiToken;
-      const r = await fetchFn(cfg.sendUrl, { method: 'POST', headers: { [cfg.sendAuthHeader]: auth, 'Content-Type': 'application/json' }, body, signal: AbortSignal.timeout(8000) });
-      if (!r.ok) { console.log(`SMS: el proveedor respondió ${r.status}. No se reintenta.`); return { enviado: false, motivo: 'error_envio' }; }
+      const r = await fetchFn(cfg.sendUrl, { method: 'POST', headers: { [cfg.sendAuthHeader]: auth, 'Content-Type': 'application/json' }, body, signal: AbortSignal.timeout(ENVIO_TIMEOUT_MS) });
+      if (!r.ok) { console.log(`SMS: el proveedor respondió ${r.status} (${seg()} s). No se reintenta.`); return { enviado: false, motivo: 'error_envio' }; }
+      console.log(`SMS: enviado (HTTP ${r.status || 200}, ${seg()} s)`);
       return { enviado: true };
-    } catch (e) { console.log(`SMS: fallo de red (${e.name}). No se reintenta.`); return { enviado: false, motivo: 'error_red' }; }
+    } catch (e) { console.log(`SMS: fallo de red (${e.name}, ${seg()} s). No se reintenta.`); return { enviado: false, motivo: 'error_red' }; }
+  }
+
+  // WhatsApp por Kapso: texto libre (dentro de las 24 h desde el último mensaje de la persona).
+  async function enviarWhatsapp(numero, texto) {
+    const msg = String(texto || '').slice(0, 1000);
+    if (!msg) return { enviado: false, motivo: 'vacio' };
+    if (!cfg.kapsoKey || !cfg.kapsoPhoneId) return { enviado: false, modo: 'simulado' };
+    if (waUsados >= cfg.waMax) { console.log(`WhatsApp: tope de ${cfg.waMax} mensajes alcanzado. No se envía.`); return { enviado: false, motivo: 'tope_whatsapp' }; }
+    waUsados++;
+    try {
+      const r = await fetchFn(`${cfg.kapsoUrl}/${encodeURIComponent(cfg.kapsoPhoneId)}/messages`, {
+        method: 'POST',
+        headers: { 'X-API-Key': cfg.kapsoKey, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ messaging_product: 'whatsapp', recipient_type: 'individual', to: C.digits(numero), type: 'text', text: { preview_url: false, body: msg } }),
+        signal: AbortSignal.timeout(8000),
+      });
+      if (!r.ok) { console.log(`WhatsApp: Kapso respondió ${r.status}. No se reintenta.`); return { enviado: false, motivo: 'error_envio' }; }
+      return { enviado: true };
+    } catch (e) { console.log(`WhatsApp: fallo de red (${e.name}). No se reintenta.`); return { enviado: false, motivo: 'error_red' }; }
   }
 
   const lc = t => String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim();
@@ -240,16 +290,13 @@ function createSms({ store: st, env, fetchImpl } = {}) {
   const pendientes = uid => st.deliveries.filter(d => st.ridToUid[d.rid] === uid && d.otp);
   const disputables = uid => st.deliveries.filter(d => st.ridToUid[d.rid] === uid && d.status !== 'anulada' && d.confirm !== 'si');
 
-  function flujo(s, t, h) {
+  function flujo(s, t, h, canal = 'sms') {
     const texto = String(t || '').trim();
-    if (!s) return { respuesta: M.consent, nueva: { estado: 'consent' } };
+    if (!s) return { respuesta: M.consent, nueva: { estado: 'datos', draft: {} } };
     const l = lc(texto);
-    if (s.estado === 'consent') {
-      if (texto === '1' || l.startsWith('si')) return { respuesta: M.datos, nueva: { ...s, estado: 'datos', draft: {} } };
-      if (texto === '2' || l.startsWith('no')) return { respuesta: M.sinAuth, borrar: true };
-      return { respuesta: M.consent };
-    }
     if (s.estado === 'datos') {
+      // Enviar los datos es la autorizacion; la salida es 2 o NO.
+      if (texto === '2' || l === 'no' || l === 'no autorizo') return { respuesta: M.sinAuth, borrar: true };
       const [cedRaw, nombreRaw, ciuRaw] = texto.split(',').map(x => x.trim());
       const ced = C.digits(cedRaw), nombre = nombreRaw || '', ciudad = ciudadDe(ciuRaw);
       if (!ced || ced.length < 6 || ced.length > 10 || nombre.length < 3 || !ciudad) return { respuesta: M.datosMal };
@@ -271,7 +318,7 @@ function createSms({ store: st, env, fetchImpl } = {}) {
       if (!actividad) return { respuesta: M.venta };
       if (!dano) return { respuesta: M.danoMal, nueva: { ...s, draft: { ...s.draft, activity: actividad } } };
       const d = s.draft || {};
-      const r = S.inscribir(st, { id: d.id, name: d.name, city: d.city, activity: actividad, damage: dano, channel: 'Inscripción por SMS' });
+      const r = S.inscribir(st, { id: d.id, name: d.name, city: d.city, activity: actividad, damage: dano, channel: canal === 'whatsapp' ? 'Inscripción por WhatsApp' : 'Inscripción por SMS' });
       if (r.error) return { respuesta: M.datosMal, nueva: { ...s, estado: 'datos', draft: {} } };
       if (r.duplicado && !esDueno(r.uid, h)) return { respuesta: M.dupAjena, borrar: true };
       if (!r.duplicado) hacerDueno(r.uid, h);
@@ -303,7 +350,7 @@ function createSms({ store: st, env, fetchImpl } = {}) {
     if (l.startsWith('reportar')) {
       const msg = texto.slice('reportar'.length).trim();
       if (!msg) return { respuesta: M.reportarUso };
-      const r = S.reportar(st, { categoria: 'Otra cosa', ciudad: s.ciudad || 'Cali', comuna: '', texto: msg }, 'sms:' + h);
+      const r = S.reportar(st, { categoria: 'Otra cosa', ciudad: s.ciudad || 'Cali', comuna: '', texto: msg }, canal + ':' + h);
       return { respuesta: r.error ? M.reporteLimite : M.reporteOk(r.codigo) };
     }
     if (l === 'baja') return { respuesta: M.baja, baja: true };
@@ -312,23 +359,25 @@ function createSms({ store: st, env, fetchImpl } = {}) {
   }
 
   // Entrada única: procesa un mensaje y (salvo simular) envía la respuesta por el proveedor.
-  async function procesar({ de, texto, id, simular } = {}) {
+  async function procesar({ de, texto, id, simular, canal = 'sms' } = {}) {
+    const wa = canal === 'whatsapp' && !simular;
     podar();
     const msg = String(texto || '').trim();
     // El simulador tiene su propio espacio de sesiones («sim|» + id completo, sin pasar por digits),
     // separado de los números reales.
     const claveSim = simular ? String(de || '').trim() : '';
-    const numero = simular ? claveSim : e164(de);
+    const numero = simular ? claveSim : e164(wa ? '+' + C.digits(de) : de); // Kapso lo manda con indicativo y sin «+»
     if (!numero && !simular && msg) return { respuesta: '', enviado: false, motivo: 'numero_invalido' };
     if (!numero || !msg) return { respuesta: '', enviado: false, motivo: 'vacio' };
-    const h = simular ? hmacClave('sim|' + claveSim) : hmacNum(numero);
+    // WhatsApp tiene su propio espacio de sesiones: el mismo número por SMS es otra conversación.
+    const h = simular ? hmacClave('sim|' + claveSim) : wa ? hmacClave('wa|' + numero) : hmacNum(numero);
     if (!simular) { // el simulador no tiene reintentos del proveedor: no se deduplica
       const ahora = Date.now();
       if (id) {
         if (procesados.has('id|' + id)) return { respuesta: '', enviado: false, duplicado: true };
         procesados.set('id|' + id, ahora);
       } else {
-        const k = `msg|${numero}|${msg}`;
+        const k = `msg|${canal}|${numero}|${msg}`;
         const t = procesados.get(k);
         if (t && ahora - t < DEDUP_MS) return { respuesta: '', enviado: false, duplicado: true };
         procesados.delete(k); procesados.set(k, ahora);
@@ -345,11 +394,15 @@ function createSms({ store: st, env, fetchImpl } = {}) {
       else return { respuesta: '', enviado: false, motivo: 'baja' };
     }
     const s = sesionDe(h);
-    const f = flujo(s, msg, h);
+    const f = flujo(s, msg, h, wa ? 'whatsapp' : 'sms');
     if (f.borrar) sesiones.delete(h);
     else if (f.baja) { sesiones.delete(h); bajas.add(h); }
     else if (f.nueva) sesiones.set(h, { ...f.nueva, expira: Date.now() + SESION_MS, numeroCif: (s && s.numeroCif) || cifrarTel(cfg.secreto, numero) });
     else if (s) { s.expira = Date.now() + SESION_MS; sesiones.set(h, s); }
+    if (wa) {
+      const e = await enviarWhatsapp(numero, f.respuesta);
+      return { respuesta: f.respuesta, enviado: e.enviado, motivo: e.motivo, modo: e.modo };
+    }
     const respuesta = gsm7(f.respuesta);
     if (simular || cfg.proveedor === 'simulado') return { respuesta, enviado: false, modo: 'simulado' };
     const e = await enviar(numero, respuesta, h);
@@ -357,14 +410,15 @@ function createSms({ store: st, env, fetchImpl } = {}) {
   }
 
   // El único saliente que no responde a un mensaje: el código LLEGÓ al registrar una entrega.
-  async function enviarCodigo(numero, otp, { uid, entregaId, ciudad } = {}) {
+  async function enviarCodigo(numero, otp, { uid, entregaId, ciudad, canal = 'sms' } = {}) {
+    const wa = canal === 'whatsapp';
     const num = e164(numero);
     if (!num) return { enviado: false, motivo: 'numero_invalido' };
-    const h = hmacNum(num);
+    const h = wa ? hmacClave('wa|' + num) : hmacNum(num);
     hacerDueno(uid, h);
     const s = sesionDe(h) || {};
     sesiones.set(h, { ...s, estado: 'registrado', uid: uid || s.uid, ciudad: ciudad || s.ciudad, entrega: entregaId, expira: Date.now() + SESION_MS, numeroCif: s.numeroCif || cifrarTel(cfg.secreto, num) });
-    return enviar(num, M.codigo(otp), h);
+    return wa ? enviarWhatsapp(num, M.codigo(otp)) : enviar(num, M.codigo(otp), h);
   }
 
   function limiteSimulador(client) {
@@ -384,7 +438,8 @@ function createSms({ store: st, env, fetchImpl } = {}) {
   }
 
   const presupuesto = () => ({ usados: b.usados, maximo: cfg.budgetMax, restantes: Math.max(0, cfg.budgetMax - b.usados) });
-  return { cfg, procesar, enviar, enviarCodigo, presupuesto, limiteSimulador, debugPayload };
+  const whatsapp = () => ({ activo: !!(cfg.kapsoKey && cfg.kapsoPhoneId), usados: waUsados, maximo: cfg.waMax });
+  return { cfg, procesar, enviar, enviarWhatsapp, whatsapp, enviarCodigo, presupuesto, limiteSimulador, debugPayload };
 }
 
-module.exports = { createSms, leerConfig, gsm7, verificarFirma, extraer, e164 };
+module.exports = { mensajes: M, createSms, leerConfig, gsm7, verificarFirma, extraer, extraerKapso, e164 };

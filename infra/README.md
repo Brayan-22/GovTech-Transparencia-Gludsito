@@ -140,6 +140,8 @@ cargar CLICKHOUSE_SALT       # por ejemplo, el resultado de: openssl rand -hex 3
 cargar FUNCIONARIOS_TOKEN    # lee antes la nota de «Cambios necesarios en la app»
 cargar SMS_SECRET            # canal SMS: firma HMAC del webhook de InfiniReach
 cargar SMS_API_TOKEN         # canal SMS: token de la API de InfiniReach
+cargar KAPSO_API_KEY         # canal WhatsApp: clave de la API de Kapso
+cargar KAPSO_WEBHOOK_SECRET  # canal WhatsApp: secreto con el que Kapso firma el webhook
 ```
 
 Después lista en `terraform.tfvars` **solo los que cargaste**:
@@ -159,6 +161,12 @@ ssm_secrets = ["CROMA_API_KEY", "CLICKHOUSE_URL", "CLICKHOUSE_PASSWORD", "CLICKH
   `X-Webhook-Signature` llega intacta porque la política de origen de `/api/*` reenvía todas las
   cabeceras. El archivo de cuota (`data/sms-budget.json`) vive en el disco efímero de Fargate y se
   pierde en cada despliegue: antes de redesplegar sube `sms_budget_used` a los SMS ya gastados.
+- **Canal WhatsApp (Kapso).** Además de `KAPSO_API_KEY` y `KAPSO_WEBHOOK_SECRET` en `ssm_secrets`,
+  define en `terraform.tfvars` `kapso_phone_number_id` (vacío: WhatsApp simulado) y, si quieres,
+  `whatsapp_max` (ver `terraform.tfvars.example`). Configura en Kapso el webhook
+  `https://<dominio de CloudFront>/api/whatsapp/entrante` con el evento `whatsapp.message.received`
+  y el mismo secreto que `KAPSO_WEBHOOK_SECRET`. La salida a `api.kapso.ai` va por HTTPS 443, ya
+  permitido por la regla `task_https`.
 
 ### 3. Crear la infraestructura
 
@@ -327,7 +335,7 @@ eliminarse. Terraform no creó los secretos, así que se borran aparte:
 aws ssm delete-parameters --region us-east-1 --names \
   /llego/demo/CROMA_API_KEY /llego/demo/CLICKHOUSE_URL /llego/demo/CLICKHOUSE_PASSWORD \
   /llego/demo/CLICKHOUSE_SALT /llego/demo/FUNCIONARIOS_TOKEN /llego/demo/SMS_SECRET \
-  /llego/demo/SMS_API_TOKEN
+  /llego/demo/SMS_API_TOKEN /llego/demo/KAPSO_API_KEY /llego/demo/KAPSO_WEBHOOK_SECRET
 ```
 
 Después quita de Hostinger los registros que apuntaban a CloudFront y los de validación. Si usaste
