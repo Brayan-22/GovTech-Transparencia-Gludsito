@@ -130,6 +130,15 @@ convenciones, la puesta en marcha y el encargo tipo están en `video/CLAUDE.md`.
 - **Revisión**: antes de darlo por bueno, medir el MP4 con `ffprobe` (120 s o menos) y que el usuario
   lo vea; Opus no puede juzgar el resultado audiovisual.
 
+## Diseño de interfaz con la skill `impeccable`
+
+Para criticar, pulir o rediseñar la interfaz (`prototipo/front/`), usar la skill `impeccable`
+(`.claude/skills/impeccable/`). Está instalada **solo con las guías** (`SKILL.md` y `reference/`):
+no tiene `scripts/` ni hooks. Cuando la skill pida correr `scripts/impeccable`, seguir su ruta
+«Launcher unavailable» (leer el contexto directamente) y no instalar el lanzador ni ejecutar
+`npx impeccable ...` sin preguntarle al usuario. La interfaz es modo *Operate* (y la portada pública,
+*Read*): precisión y contención antes que efectos; cuidar celulares de gama baja.
+
 ## Cuándo usar Context7
 
 Solo cuando exista riesgo real de estar usando una API desactualizada de una librería/framework
