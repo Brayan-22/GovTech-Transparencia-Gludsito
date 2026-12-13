@@ -153,5 +153,5 @@ Lo que esta corrida muestra, sin maquillar:
 - Los contratos de SECOP se filtran por palabras del objeto; un contrato para comerciantes con otra
   redacción no aparece.
 - La demo abre sin usuario ni clave (sesión de invitado en modo demo): las vistas de funcionario y de fuente de apoyo quedan a la vista de cualquiera. Un despliegue real necesita autenticación institucional.
-- La guía «Qué hacer con la plata del apoyo» es orientación general con reglas fijas, no asesoría financiera; sus textos no los ha revisado una entidad financiera.
+- La guía «Qué hacer con la plata del apoyo» es orientación general, no asesoría financiera. Las cifras del reparto salen de reglas fijas (`finanzas.js`); la explicación y las preguntas libres las redacta una IA (Claude, `asesor.js`) apoyada en esas reglas. Ni los textos ni las respuestas de la IA los ha revisado una entidad financiera, y la IA puede equivocarse. Sin `CLAUDE_API_KEY`, si la API falla o pasado el tope de consultas, responden solo las reglas fijas. Las preguntas viajan a la API de Anthropic sin números largos (cédulas, teléfonos), pero el texto libre podría llevar otros datos: el chat pide no escribirlos.
 - El geovisor ubica cada comuna o sector de forma aproximada y depende de OpenStreetMap y de unpkg.com para cargar el mapa.

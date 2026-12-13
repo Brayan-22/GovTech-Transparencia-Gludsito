@@ -376,6 +376,33 @@ Lo que hoy es prueba y no debe venderse como terminado:
 - **Dependencia del celular y del túnel:** la línea depende de un teléfono encendido con su SIM y del túnel activo. El tramo público va por HTTPS de Cloudflare y adentro de Docker viaja en claro hasta nginx.
 
 Para producción haría falta un código corto o un proveedor oficial con contrato, una base de datos en vez de memoria, guardar los números cifrados fuera de la sesión, autenticar al operador que registra entregas y una cuota contratada según el volumen real.
+## Guía financiera con IA (opción 7 del chat y PLATA por WhatsApp)
+
+«Qué hacer con la plata del apoyo» tiene tres piezas, y las tres sirven a todos los canales:
+
+- **Reglas fijas** (`back/src/finanzas.js`): calculan el reparto de ejemplo en pesos y guardan las siete lecciones. Las cifras nunca las inventa el modelo.
+- **Motor de conversación** (mismo archivo: `inicioGuia`, `turnoGuia`): una sola conversación para la página, el SMS y WhatsApp. El estado es un objeto plano que guarda quien llama. Entiende respuestas libres («800 mil», «recibí un millón y debo un gota a gota»), pregunta solo lo que falta, responde preguntas a mitad de camino y retoma el paso, recalcula con otro monto y sugiere preguntas según lo que la persona contó.
+- **IA** (`back/src/asesor.js`): Claude redacta la explicación del reparto y la respuesta a cualquier pregunta libre, con las reglas fijas y los datos de la persona en sus instrucciones.
+
+| Canal | Cómo entra | Quién corre el motor |
+|---|---|---|
+| Página (chat tipo WhatsApp) | Opción 7 del menú | El navegador; la IA se pide a `POST /api/finanzas/chat` |
+| WhatsApp (Kapso) | Escribir `PLATA` ya inscrito | `sms.js` (`guiaPrevia`), canal `whatsapp` de `procesar` |
+| SMS | `PLATA` responde que la guía está en WhatsApp | Un SMS se recorta a 160 caracteres y gastaría la cuota |
+
+El enganche de WhatsApp vive en `sms.js` y se activa con el adaptador de Kapso (rama `feat/whatsapp-kapso`): las dos ramas se unen sin conflictos y hay una prueba que se enciende sola cuando el adaptador está presente. Dentro de la guía siguen funcionando el código LLEGÓ de una entrega pendiente, `ESTADO`, `REPORTAR` y `BAJA`.
+
+Salvaguardas: máximo 90 palabras y texto plano; sin marcas ni inversiones concretas (si la respuesta nombra una, se descarta); los números de 8 cifras o más (cédulas, teléfonos) se borran antes de salir hacia la API; tope de consultas por persona y por día; el aviso «es una guía, no una asesoría» va con cada respuesta. Si no hay llave, la API falla, tarda más de 20 s o se pasa el tope, responden las reglas fijas: el chat nunca se queda sin respuesta. `GET /api/finanzas/estado` dice si responde `"claude"` o `"reglas"`.
+
+| Variable | Qué hace | Por defecto |
+|---|---|---|
+| `CLAUDE_API_KEY` | Llave de la API de Claude. Vacía = solo reglas fijas | vacía |
+| `CLAUDE_MODEL` | Modelo | `claude-opus-5-5` |
+| `FINANZAS_IA_MAX_HORA` | Consultas a la IA por persona cada hora | `20` |
+| `FINANZAS_IA_MAX_DIA` | Consultas a la IA en total por día | `500` |
+
+`docker compose` lee las variables de `prototipo/.env`.
+
 ## API
 
 | Método | Ruta | Para qué |

@@ -323,3 +323,57 @@ test('ruta simulado: responde sin gastar; presupuesto exige sesión', async () =
   assert.equal(p.status, 200);
   assert.deepEqual(await p.json(), { usados: 0, maximo: 85, restantes: 85 });
 });
+
+// La guía de la plata entra por el canal «whatsapp» de procesar. En esta rama el texto de salida aún pasa por
+// el recorte de SMS (160), así que aquí se comprueba el inicio de cada respuesta; la prueba de más abajo
+// comprueba el texto completo cuando está el adaptador de WhatsApp (Kapso).
+const asesorFalso = preguntas => ({ responder: async (cliente, { mensaje, contexto }) => { preguntas.push({ cliente, mensaje, contexto }); return { respuesta: 'Respuesta de la IA.', motor: 'claude' }; } });
+
+test('guía de la plata en el motor de mensajes: PLATA, datos, reparto, IA, comandos y salida', async () => {
+  const preguntas = [];
+  const sms = SMS.createSms({ store: S.createStore(), env: { SMS_SECRET: 's', SMS_BUDGET_FILE: tmpBudget() }, asesor: asesorFalso(preguntas) });
+  const di = async t => (await sms.procesar({ de: 'SIM-plata', texto: t, simular: true, canal: 'whatsapp' })).respuesta;
+  // Antes de inscribirse, PLATA no abre la guía.
+  await di('HOLA');
+  assert.doesNotMatch(await di('PLATA'), /Te ayudo a pensar/);
+  await di('1'); await di('3109876543, Rosa Perez, 3'); assert.match(await di('arepas, 3'), /Listo/);
+  assert.match(await di('ayuda'), /PLATA/);
+  assert.match(await di('plata'), /^Te ayudo a pensar que hacer con la plata del apoyo/);
+  assert.match(await di('800 mil'), /^Anotado: \$ 800\.000\./);
+  assert.match(await di('1'), /^.Tienes deudas/);
+  assert.match(await di('1'), /^Un ejemplo de como repartir \$ 800\.000/);
+  assert.deepEqual(preguntas[0].contexto, { monto: 800000, prioridad: 'surtir', gotaAGota: true, tieneDeudas: true, completo: true });
+  assert.match(preguntas[0].cliente, /^guia:/);
+  assert.match(await di('me conviene un prestamo?'), /^Respuesta de la IA\.\n\nRecuerda: es una guia/);
+  assert.equal(preguntas.length, 2);
+  // ESTADO saca de la guía y responde el comando; PLATA empieza de nuevo; salir devuelve los comandos.
+  assert.doesNotMatch(await di('estado'), /Respuesta de la IA/);
+  assert.match(await di('plata'), /^Te ayudo a pensar/);
+  assert.match(await di('salir'), /^Listo\. Cuando quieras volver/);
+  assert.match(await di('hola'), /Comandos: ESTADO/);
+  assert.equal(preguntas.length, 2);
+});
+
+test('guía de la plata: por SMS no se abre y remite a WhatsApp', async () => {
+  const sms = nuevoSms();
+  const di = async t => (await sms.procesar({ de: 'SIM-sms', texto: t, simular: true })).respuesta;
+  await di('HOLA'); await di('1'); await di('3105554433, Ana Gil, 1'); await di('jugos, 1');
+  assert.match(await di('PLATA'), /esta en WhatsApp/);
+  assert.match(await di('ayuda'), /Comandos: ESTADO/);
+});
+
+test('guía de la plata por WhatsApp (Kapso): el texto sale completo, con el reparto y la respuesta de la IA', { skip: typeof SMS.extraerKapso !== 'function' && 'requiere el adaptador de WhatsApp (rama feat/whatsapp-kapso)' }, async () => {
+  const salientes = [], preguntas = [];
+  const fetchImpl = async (url, opts) => { salientes.push(JSON.parse(opts.body).text.body); return { ok: true, status: 200, json: async () => ({ messages: [{ id: 'wamid.x' }] }), text: async () => '' }; };
+  const sms = SMS.createSms({ store: S.createStore(), fetchImpl, asesor: asesorFalso(preguntas), env: { SMS_SECRET: 's', SMS_BUDGET_FILE: tmpBudget(), KAPSO_API_KEY: 'k', KAPSO_PHONE_NUMBER_ID: '123' } });
+  const di = async t => { await sms.procesar({ de: '573001112233', texto: t, canal: 'whatsapp' }); return salientes[salientes.length - 1]; };
+  await di('HOLA'); await di('1'); await di('3107778899, Luz Mora, 2'); await di('empanadas, 1');
+  const inicio = await di('PLATA');
+  assert.match(inicio, /no una asesoría/); assert.match(inicio, /¿Cuánta plata recibiste\?/);
+  await di('recibí 800 mil y debo un gota a gota');
+  const plan = await di('quiero surtir');
+  assert.match(plan, /Mercancía y puesto: \$ 400\.000 \(50 %\)/);
+  assert.match(plan, /Respuesta de la IA\./);
+  assert.match(plan, /Por ejemplo: «¿Cómo salgo del gota a gota\?»/);
+  assert.ok(plan.length < 4096, 'cabe en un mensaje de WhatsApp');
+});

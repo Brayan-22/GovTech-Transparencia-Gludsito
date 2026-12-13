@@ -5,6 +5,7 @@ const crypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
 const C = require('./core.js');
+const FIN = require('./finanzas.js');
 const S = require('./store.js');
 
 const SESION_MS = 30 * 60 * 1000;
@@ -99,7 +100,8 @@ const M = {
   datosMal: 'Revise: cedula (solo numeros), nombre y ciudad 1, 2 o 3. Ej: 9001234567, Rosa Perez, 3',
   venta: 'Que vende y que le paso? Ej: arepas, 1 (1 puesto 2 mercancia 3 ambos)',
   danoMal: 'Que le paso con el sismo? 1 puesto 2 mercancia 3 ambos',
-  ayuda: 'Comandos: ESTADO, REPORTAR texto, BAJA. Codigo de 4 digitos confirma su entrega. NO: no me llego.',
+  ayuda: 'Comandos: ESTADO, REPORTAR texto, PLATA, BAJA. Codigo de 4 digitos confirma su entrega. NO: no me llego.',
+  guiaSoloDatos: 'La guia PLATA (que hacer con la plata del apoyo) esta en WhatsApp y en la pagina de Llego. Por SMS no cabe.',
   unknown: 'No entendi. Escriba ESTADO, REPORTAR texto, AYUDA o BAJA.',
   sinAuth: 'Entendido. Sin su autorizacion no podemos inscribirle. Si cambia de opinion escriba HOLA.',
   baja: 'Listo. No le enviaremos mas mensajes. Para volver escriba HOLA.',
@@ -157,6 +159,32 @@ function createSms({ store: st, env, fetchImpl } = {}) {
   const hacerDueno = (uid, h) => { if (!uid) return; if (!duenos.has(uid)) duenos.set(uid, new Set()); duenos.get(uid).add(h); };
   const esDueno = (uid, h) => !!(duenos.get(uid) && duenos.get(uid).has(h));
   const sesionDe = h => { const s = sesiones.get(h); if (s && s.expira <= Date.now()) { sesiones.delete(h); return null; } return s || null; };
+  // Guía «qué hacer con la plata del apoyo»: el mismo motor (finanzas.js) y la misma IA (asesor.js) que usa
+  // la página. Se entra con PLATA desde una sesión registrada, por WhatsApp (canal «whatsapp» de procesar).
+  const asesor = (arguments[0] && arguments[0].asesor) || require('./asesor.js').createAsesor({ env });
+  const textoGuia = r => {
+    const ejemplos = r.mensajes.length >= 3 ? r.sugerencias.map(x => x[0]).filter(x => x.startsWith('¿')).slice(0, 2) : [];
+    return r.mensajes.join('\n\n') + (ejemplos.length ? `\n\nPor ejemplo: ${ejemplos.map(x => `«${x}»`).join(' o ')}` : '');
+  };
+  // Corre antes del flujo porque la IA es asíncrona: deja la respuesta en la sesión y el flujo la devuelve.
+  async function guiaPrevia(h, msg, completa) {
+    const s = sesionDe(h);
+    if (!s || s.estado !== 'registrado') return;
+    const l = String(msg || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim();
+    if (!s.fin) {
+      if (!/^(plata|mi plata|finanzas|guia)$/.test(l)) return;
+      if (!completa) { s.guiaResp = M.guiaSoloDatos; return; }
+      const r = FIN.inicioGuia();
+      s.fin = r.estado; s.guiaResp = textoGuia(r);
+      return;
+    }
+    // Lo urgente sigue funcionando dentro de la guía: el código de una entrega pendiente y los comandos.
+    const esCodigo = /^\d{4}$/.test(l) && st.deliveries.some(d => st.ridToUid[d.rid] === s.uid && d.otp);
+    if (esCodigo || l === 'baja' || l === 'estado' || l.startsWith('reportar')) { delete s.fin; return; }
+    const r = await FIN.turnoGuia(s.fin, msg, (mensaje, contexto, historial) => asesor.responder('guia:' + h, { mensaje, contexto, historial }));
+    if (r.salir) { delete s.fin; s.guiaResp = textoGuia(r) + '\n\n' + M.ayuda; return; }
+    s.fin = r.estado; s.guiaResp = textoGuia(r);
+  }
   const guardar = () => { try { guardarPresupuesto(cfg, b); } catch (e) { console.error('SMS: no se pudo guardar el presupuesto:', e.message); } };
   const podar = () => { // limpieza perezosa para no crecer sin cota
     if (sesiones.size > 2000) for (const [h, s] of sesiones) if (s.expira <= Date.now()) sesiones.delete(h);
@@ -249,6 +277,8 @@ function createSms({ store: st, env, fetchImpl } = {}) {
       if (!r.duplicado) hacerDueno(r.uid, h);
       return { respuesta: r.duplicado ? M.dup(r.seguimiento) : M.listo(r.seguimiento), nueva: { ...s, estado: 'registrado', uid: r.uid, ciudad: d.city, draft: {} } };
     }
+    // La guía de la plata ya respondió este turno (ver guiaPrevia).
+    if (s.guiaResp) { const respuesta = s.guiaResp; delete s.guiaResp; return { respuesta }; }
     // registrado: comandos cortos, código de 4 dígitos o NO
     if (/^\d{4}$/.test(texto)) {
       const pend = pendientes(s.uid);
@@ -308,6 +338,8 @@ function createSms({ store: st, env, fetchImpl } = {}) {
     const ts = (entrantes.get(h) || []).filter(x => x > hora);
     if (ts.length >= MAX_ENTRANTES_HORA) return { respuesta: '', enviado: false, motivo: 'limite_entrantes' };
     ts.push(Date.now()); entrantes.set(h, ts);
+    // La guía solo se abre por WhatsApp: un SMS se recorta a 160 caracteres y gastaría la cuota.
+    if (!bajas.has(h)) await guiaPrevia(h, msg, (arguments[0] || {}).canal === 'whatsapp');
     if (bajas.has(h)) {
       if (/^(hola|inicio|empezar|start)\b/.test(lc(msg))) bajas.delete(h);
       else return { respuesta: '', enviado: false, motivo: 'baja' };

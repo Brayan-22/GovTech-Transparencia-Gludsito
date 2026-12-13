@@ -905,16 +905,33 @@
     if (st === 'reg_wall') return [['Sí, publicar sin mi nombre', '1'], ['No, gracias', '2']];
     if (st === 'reg_photo') return [['Enviar foto del puesto', 'foto'], ['No tengo foto', '2']];
     if (st === 'reopen') return [['Ya volví a vender', '1'], ['Vendo a medias', '2'], ['Todavía no puedo', '3']];
-    if (st === 'fin_monto') { const m = finMonto(); return [...(m ? [[`Recibí ${FIN.pesos(m)}`, String(m)]] : [['Recibí $ 800.000', '800000']]), ['Fue en mercancía', 'Fue en mercancía']]; }
-    if (st === 'fin_uso') return [['Volver a surtir', '1'], ['Pagar deudas', '2'], ['Gastos de la casa', '3'], ['No lo tengo claro', '4']];
-    if (st === 'fin_deuda') return [['Sí, gota a gota', '1'], ['Otras deudas', '2'], ['No debo nada', '3']];
-    if (st === 'fin_tema') return [...FIN.TEMAS.map((t, i) => [t.titulo, String(i + 1)]), ['Volver al menú', '0']];
+    if (st === 'fin') return (S.chat.draft && S.chat.draft.sug) || [];
     if (st === 'report') return [['Me cobraron por el kit', 'En la entrega me pidieron cinco mil pesos por el kit']];
     return [];
   }
   // Educación financiera: guía general con el módulo Finanzas; el último apoyo en plata sirve de ejemplo.
   const FIN = window.Finanzas;
   const finMonto = () => { const p = myPerson(); const d = p ? data().dels.filter(x => x.uid === p.uid && x.status !== 'anulada' && /\$/.test(x.amount || '')).pop() : null; return d ? FIN.limpiarMonto(d.amount) : 0; };
+  // Guía de la plata: la conversación la lleva el motor compartido (finanzas.js), el mismo que responde por
+  // SMS y WhatsApp. La redacción con IA (Claude) se pide a la API; si no está o falla, el motor responde
+  // con las reglas fijas en el navegador, así que el chat nunca se queda sin respuesta.
+  const finResponder = (mensaje, contexto, historial) => (API.ok ? apiPost('api/finanzas/chat', { mensaje, contexto, historial }).then(r => (r.ok ? r.j : null)) : Promise.resolve(null));
+  function finTurno(text) {
+    const d = S.chat.draft, n0 = S.chat.msgs.length;
+    let pendiente = true;
+    setTimeout(() => { if (pendiente && !typing && !noMotion() && view() === 'comerciante') { typing = { from: S.chat.msgs.length, timer: setTimeout(() => { typing = null; }, 45000) }; render(); } }, 950);
+    FIN.turnoGuia(d.fin, text, finResponder).then(r => {
+      pendiente = false;
+      if (typing && typing.from >= n0) { clearTimeout(typing.timer); typing = null; }
+      // Si la persona volvió al menú o reinició el chat mientras llegaba la respuesta, se descarta.
+      if (S.chat.draft !== d || S.chat.stage !== 'fin') { if (view() === 'comerciante') render(); return; }
+      r.mensajes.forEach(bot);
+      if (r.salir) { S.chat.stage = 'menu'; S.chat.draft = {}; bot(MENU); }
+      else { d.fin = r.estado; d.sug = r.sugerencias; }
+      touch();
+      if (view() === 'comerciante') { const inp = $('#chatin'), val = inp ? inp.value : '', had = inp && document.activeElement === inp; render(); const n = $('#chatin'); if (n) { n.value = val; if (had) n.focus({ preventScroll: true }); } }
+    });
+  }
   const pendingMine = () => { const p = myPerson(); return p ? data().dels.filter(x => x.uid === p.uid && x.status !== 'anulada' && !x.confirm).pop() : null; };
   const bot = text => S.chat.msgs.push({ from: 'bot', text, ts: Date.now() });
   // «Escribiendo…»: las respuestas del bot salen tras 600-900 ms con tres puntos animados.
@@ -1081,31 +1098,9 @@
         else { const r = newReport({ city: del.city, category: v === 'no' ? 'Dicen que me entregaron y no me llegó' : 'Llegó incompleto o en mal estado', source: 'Comerciante, desde WhatsApp', text: v === 'no' ? 'El comerciante responde que no recibió la entrega registrada.' : 'El comerciante responde que la entrega llegó incompleta.', delivery: del.id }); bot(`Lo sentimos. Abrimos el reporte ${r.code} para revisar la entrega ${del.code}. Te contamos por aquí lo que encontremos.`); }
         step('consulta'); c.stage = 'menu'; bot(MENU); return;
       }
-      case 'fin_monto': {
-        if (!n && !/mercanc|especie|kit|herramient|nada/.test(lc)) { bot('Escribe solo el valor en pesos, por ejemplo 800000. Si no fue en plata, escribe «mercancía».'); return; }
-        c.draft = { fin: { monto: FIN.limpiarMonto(n) } };
-        if (!c.draft.fin.monto) { bot(FIN.textoPlan(FIN.plan({ monto: 0 }))); bot(FIN.AVISO); bot(FIN.menuTemas()); c.stage = 'fin_tema'; return; }
-        bot('¿Qué es lo más urgente para ti hoy?\n1 · Volver a surtir y vender\n2 · Pagar deudas\n3 · Gastos urgentes de la casa\n4 · No lo tengo claro'); c.stage = 'fin_uso'; return;
-      }
-      case 'fin_uso': {
-        const pr = { 1: 'surtir', 2: 'deudas', 3: 'casa', 4: 'nose' }[lc[0]];
-        if (!pr) { bot('Responde con un número del 1 al 4.'); return; }
-        c.draft.fin.prioridad = pr;
-        bot('¿Tienes deudas?\n1 · Sí, un gota a gota o pago diario\n2 · Sí, otras deudas\n3 · No debo nada'); c.stage = 'fin_deuda'; return;
-      }
-      case 'fin_deuda': {
-        if (!['1', '2', '3'].includes(lc[0])) { bot('Responde 1, 2 o 3.'); return; }
-        const f = c.draft.fin;
-        bot(FIN.textoPlan(FIN.plan({ monto: f.monto, prioridad: f.prioridad, gotaAGota: lc[0] === '1', tieneDeudas: lc[0] !== '3' })));
-        bot(FIN.AVISO);
-        bot(FIN.menuTemas()); c.stage = 'fin_tema'; return;
-      }
-      case 'fin_tema': {
-        const t = FIN.tema(lc[0]);
-        if (!t) { bot('Responde con el número del tema, o 0 para volver al menú.'); return; }
-        bot(`${t.titulo}\n\n${t.texto}`);
-        bot(`${FIN.DONDE_APRENDER}\n\n¿Otro tema? Responde con su número, o 0 para volver al menú.`); return;
-      }
+      case 'fin': { finTurno(text); return; }
+      // Conversaciones guardadas con la versión anterior de la guía vuelven al menú.
+      case 'fin_monto': case 'fin_uso': case 'fin_deuda': case 'fin_tema': { c.draft = {}; c.stage = 'menu'; bot(MENU); return; }
       case 'report': {
         const p = myPerson();
         const r = newReport({ city: p ? p.city : 'Cali', category: /cobr|pag|plata|peso/.test(lc) ? 'Me cobraron por un apoyo' : 'Otra cosa', source: 'WhatsApp', text });
@@ -1134,7 +1129,7 @@
       bot(ds.length ? 'Tu constancia de apoyos:\n' + ds.map(d => `• ${d.support} de ${d.giver}, ${fdate(d.date)}. Código ${d.code}`).join('\n') + '\n\nCualquiera puede verificar el código en la página pública. Los apoyos son gratuitos.' + (ds.some(d => d.apiId) ? '\nPara ver tu apoyo paso a paso, toca «Sigue tu apoyo» en tu constancia, debajo del chat.' : '') : 'Todavía no tienes apoyos registrados. Tu inscripción está vigente.');
       bot(MENU); return;
     }
-    if (k === '7') { bot(`Te ayudo a pensar qué hacer con la plata del apoyo.\n\n${FIN.AVISO}`); bot('¿Cuánta plata recibiste o esperas recibir? Escribe el valor en pesos, o «mercancía» si no fue en plata.'); c.stage = 'fin_monto'; return; }
+    if (k === '7') { const r = FIN.inicioGuia(finMonto()); r.mensajes.forEach(bot); c.draft = { fin: r.estado, sug: r.sugerencias }; c.stage = 'fin'; return; }
     if (k === '4') { bot('Cuéntanos qué pasó. Puedes escribir o mandar una nota de voz. No hace falta tu nombre.'); c.stage = 'report'; return; }
     if (k === '6') {
       const del = pendingMine();

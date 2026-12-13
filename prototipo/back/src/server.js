@@ -20,7 +20,9 @@ const DATOS_FILE = path.join(__dirname, '..', 'data', 'datos-reales.json');
 const datosReales = () => { try { return JSON.parse(fs.readFileSync(DATOS_FILE, 'utf8')); } catch { return null; } };
 
 const st = S.createStore();
-const sms = SMS.createSms({ store: st });
+// La guía financiera con IA la comparten la página (POST /api/finanzas/chat) y el motor de mensajes (PLATA por WhatsApp).
+const asesor = require('./asesor.js').createAsesor();
+const sms = SMS.createSms({ store: st, asesor });
 // Cada cuántos minutos se sella en Bitcoin la huella de la bitácora (si hubo actos nuevos).
 const SELLO_MIN = Math.max(1, Number(process.env.SELLO_MINUTOS) || 30);
 
@@ -160,6 +162,9 @@ const routes = [
   // Comerciante: «Esto no me llegó»
   ['POST', /^\/api\/entregas\/(E\d+)\/disputa$/, (req, res, m) => out(res, S.disputar(st, m[1])), true],
   // Acceso temporal de demostración
+  // Guía financiera: Claude redacta la respuesta apoyado en las reglas fijas; sin llave o si falla, responden las reglas.
+  ['GET', /^\/api\/finanzas\/estado$/, (req, res) => send(res, 200, { motor: asesor.activo() ? 'claude' : 'reglas', modelo: asesor.activo() ? asesor.cfg.modelo : null })],
+  ['POST', /^\/api\/finanzas\/chat$/, async (req, res) => out(res, await asesor.responder(clientId(req), await readJson(req))), true],
   // Acceso abierto de la demo: sesión de invitado sin usuario ni clave. Fuera del modo demo no existe.
   ['POST', /^\/api\/sesion$/, (req, res) => (DEMO ? send(res, 200, { token: auth.emitir('invitado'), usuario: 'invitado', expira_en_horas: L.SESION_MS / 3600000 }) : send(res, 403, { error: 'El acceso abierto solo existe en modo demo.' }))],
   ['POST', /^\/api\/login$/, async (req, res) => { const b = await readJson(req); return out(res, auth.login(clientId(req), b.usuario, b.clave)); }],

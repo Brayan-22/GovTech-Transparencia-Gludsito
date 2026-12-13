@@ -23,6 +23,11 @@ services:
       SELLO_MINUTOS: ${SELLO_MINUTOS:-30}
       OTS_DESACTIVADO: ${OTS_DESACTIVADO:-0}
       # Canal SMS (InfiniReach; capcom6 como respaldo). Sin configurar: modo simulado.
+      # Guía financiera con IA (Claude). Sin llave responde con las reglas fijas.
+      CLAUDE_API_KEY: ${CLAUDE_API_KEY:-}
+      CLAUDE_MODEL: ${CLAUDE_MODEL:-claude-opus-5-5}
+      FINANZAS_IA_MAX_HORA: ${FINANZAS_IA_MAX_HORA:-20}
+      FINANZAS_IA_MAX_DIA: ${FINANZAS_IA_MAX_DIA:-500}
       SMS_PROVIDER: ${SMS_PROVIDER:-simulado}
       SMS_SECRET: ${SMS_SECRET:-}
       SMS_API_TOKEN: ${SMS_API_TOKEN:-}

@@ -54,3 +54,66 @@ test('el aviso deja la responsabilidad en la persona y las lecciones no nombran 
   assert.equal(F.tema(99), null);
   assert.equal(F.menuTemas().split('\n').length, F.TEMAS.length + 2);
 });
+
+// ---- Guía conversacional compartida (web, SMS y WhatsApp)
+test('lee montos escritos como habla la gente y descarta lo que no es un monto', () => {
+  const casos = { '800.000': 800000, '800 mil': 800000, '$ 1.200.000': 1200000, 'un millón': 1000000, '1,5 millones': 1500000, 'recibí 350000 pesos': 350000, 'medio millón': 500000, 'fue en mercancía': 0, '800': null, 'hola': null, '3': null };
+  for (const [texto, esperado] of Object.entries(casos)) assert.equal(F.leerMonto(texto), esperado, texto);
+  assert.equal(F.leerDeuda('debo un gota a gota'), 'gota');
+  assert.equal(F.leerDeuda('no tengo gota a gota pero debo en el banco'), 'otras');
+  assert.equal(F.leerDeuda('no', true), 'no');
+  assert.equal(F.leerDeuda('hola'), null);
+  assert.equal(F.leerPrioridad('quiero surtir el puesto', true), 'surtir');
+  assert.equal(F.leerPrioridad('debo un gota a gota', true), null);
+});
+
+test('guía: la persona puede contar varias cosas de una vez y el motor solo pregunta lo que falta', async () => {
+  let { estado: g, mensajes } = F.inicioGuia();
+  assert.match(mensajes[0], /no una asesoría/);
+  assert.match(mensajes[0], /inteligencia artificial/);
+  const llamadas = [];
+  const responder = async (mensaje, contexto, historial) => { llamadas.push({ mensaje, contexto, historial }); return { respuesta: 'Respuesta de la IA.', motor: 'claude' }; };
+  let r = await F.turnoGuia(g, 'recibí 800 mil y debo un gota a gota', responder);
+  assert.equal(r.estado.monto, 800000); assert.equal(r.estado.gota, true); assert.equal(r.estado.paso, 'uso');
+  assert.match(r.mensajes[0], /Anotado: \$ 800\.000/);
+  r = await F.turnoGuia(r.estado, '1', responder);
+  assert.equal(r.estado.paso, 'libre'); assert.equal(r.motor, 'claude');
+  assert.match(r.mensajes[0], /Mercancía y puesto: \$ 400\.000 \(50 %\)/);
+  assert.equal(r.mensajes[1], 'Respuesta de la IA.');
+  assert.equal(r.mensajes[2], F.AVISO);
+  assert.deepEqual(llamadas[0].contexto, { monto: 800000, prioridad: 'surtir', gotaAGota: true, tieneDeudas: true, completo: true });
+  assert.equal(r.sugerencias[0][0], '¿Cómo salgo del gota a gota?');
+  // Pregunta libre: responde la IA, lleva el aviso y la pregunta ya hecha deja de sugerirse.
+  r = await F.turnoGuia(r.estado, '¿Cómo salgo del gota a gota?', responder);
+  assert.equal(r.mensajes[0], `Respuesta de la IA.\n\n${F.AVISO_CORTO}`);
+  assert.equal(llamadas[1].historial.length, 2);
+  assert.ok(!r.sugerencias.some(x => x[0] === '¿Cómo salgo del gota a gota?'));
+  // Lección por número, otro monto y salida: sin gastar IA.
+  const n = llamadas.length;
+  r = await F.turnoGuia(r.estado, '3', responder); assert.match(r.mensajes[0], /^Pedir un crédito con cuidado/);
+  r = await F.turnoGuia(r.estado, 'y si fueran 500 mil', responder); assert.match(r.mensajes[0], /repartir \$ 500\.000/);
+  r = await F.turnoGuia(r.estado, 'salir', responder); assert.equal(r.salir, true);
+  assert.equal(llamadas.length, n);
+});
+
+test('guía: una pregunta a mitad de camino se responde y se retoma el paso; sin IA responden las reglas', async () => {
+  let r = await F.turnoGuia(F.nuevaGuia(), '¿esto tiene algún costo para mí?', async (m, ctx) => { assert.equal(ctx.completo, false); assert.equal(ctx.monto, null); return { respuesta: 'No cuesta nada.', motor: 'claude' }; });
+  assert.equal(r.estado.paso, 'monto');
+  assert.equal(r.mensajes[0], 'No cuesta nada.');
+  assert.match(r.mensajes[1], /Cuánta plata recibiste/);
+  r = await F.turnoGuia(r.estado, '800', null);
+  assert.match(r.mensajes[0], /No alcancé a entender la cifra/);
+  // Sin IA, con la IA caída o con una respuesta vacía: reglas fijas, nunca un error.
+  for (const responder of [null, async () => { throw new Error('caída'); }, async () => ({ respuesta: '  ' })]) {
+    let x = await F.turnoGuia(F.nuevaGuia(), '800000', responder);
+    x = await F.turnoGuia(x.estado, 'pagar deudas', responder);
+    x = await F.turnoGuia(x.estado, 'no debo nada', responder);
+    assert.equal(x.estado.paso, 'libre'); assert.equal(x.motor, 'reglas');
+    assert.match(x.mensajes[1], /Un primer paso para esta semana/);
+    x = await F.turnoGuia(x.estado, '¿dónde guardo la plata?', responder);
+    assert.match(x.mensajes[0], /Dónde guardar la plata/);
+  }
+  // Un estado dañado o vacío no rompe el motor.
+  r = await F.turnoGuia({}, 'mercancía', null);
+  assert.equal(r.estado.paso, 'libre');
+});

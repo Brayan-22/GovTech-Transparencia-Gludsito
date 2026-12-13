@@ -23,6 +23,44 @@ en commits. Regla del evento: no se puede traer código hecho antes del inicio (
 
 <PENDIENTE: convenciones no obvias (contrato de datos, naming, capas) en cuanto existan.>
 
+## Pendientes (al dom 13-dic, antes del cierre de las 13:00)
+
+Ramas abiertas, todas sin conflictos entre sí ni con `master`: `feat/whatsapp-kapso`,
+`feat/bitacora-visual-accesibilidad` y `feat/educacion-financiera` (esta última incluye los commits de
+la de bitácora: unir primero la de bitácora, o solo esta).
+
+**Para que el bot de WhatsApp responda con la guía de la plata**
+
+- Unir `feat/whatsapp-kapso` y `feat/educacion-financiera`. Unidas pasan las 100 pruebas; la prueba
+  «guía de la plata por WhatsApp (Kapso)» se activa sola cuando está el adaptador.
+- Poner `CLAUDE_API_KEY` en `prototipo/.env` (hoy está solo en el `.env` de la raíz, que
+  `docker compose` no lee). En AWS: cargarla en SSM y añadirla a `ssm_secrets`.
+- Configurar Kapso (no se ha hecho nada en la cuenta): conectar el número con «Bring your own SIM»,
+  crear la llave de API y el webhook `whatsapp.message.received` hacia `/api/whatsapp/entrante`, y
+  poner `KAPSO_API_KEY`, `KAPSO_PHONE_NUMBER_ID` y `KAPSO_WEBHOOK_SECRET`. Kapso cobra los mensajes
+  de servicio: sin saldo responde `service_credits_exhausted`.
+- Probar de punta a punta con un número real: HOLA, inscripción, `PLATA`.
+
+**Despliegue y entregables**
+
+- El despliegue público no tiene las variables de Croma ni de ClickHouse (`/api/salud` las muestra
+  como `simulado` y `apagado`). Hay que desplegar también el backend: el acceso sin clave
+  (`POST /api/sesion`) y la guía con IA viven ahí.
+- `video/guion.md` usa criterios y duración equivocados; los oficiales están arriba (video de 1 a
+  1,5 min). Corregir antes de grabar.
+- `docs/guia-jurado.md` se quitó del repo; decidir si vuelve y enlazarla desde el README.
+- Falta medir el desempeño en gama baja (peso de la página y Lighthouse en celular).
+
+**Sin probar o por revisar**
+
+- La guía con IA contra un número real de Kapso, y el respaldo en el navegador con la API caída
+  (lo cubren solo las pruebas del motor).
+- Las respuestas de la IA y los textos de `finanzas.js` no los ha revisado una entidad financiera.
+- Geovisor: las coordenadas de los sectores son aproximadas (puestas de memoria) y faltan por
+  probar las capas «Ya recibieron» e «Inscritos» y las ventanas emergentes.
+- La lectura en voz alta del panel de accesibilidad nadie la ha escuchado.
+- Una prueba («apoyo de ejemplo») falla si hay internet; correr con `OTS_DESACTIVADO=1 npm test`.
+
 ## Comandos principales
 
 <PENDIENTE: agregar build/test/lint reales cuando exista el proyecto, verificados corriéndolos una
