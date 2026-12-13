@@ -40,14 +40,13 @@ test('firma de Kapso: HMAC-SHA256 hex del cuerpo crudo', () => {
 test('inscripción por WhatsApp: responde por Kapso y queda con canal WhatsApp', async () => {
   const { st, sms, enviados } = nuevo();
   await wa(sms, 'HOLA', 'w1');
-  await wa(sms, '1', 'w2');
   await wa(sms, '9555000222, Rosa Prueba, 3', 'w3');
   const r = await wa(sms, 'arepas, 1', 'w4');
   assert.match(r.respuesta, /^Listo\. Seguimiento LG-/);
   assert.equal(r.enviado, true);
-  assert.equal(enviados.length, 4);
-  const e = enviados[3];
-  assert.equal(e.url, 'https://api.kapso.ai/meta/whatsapp/123/messages');
+  assert.equal(enviados.length, 3);
+  const e = enviados[2];
+  assert.equal(e.url, 'https://api.kapso.ai/meta/whatsapp/v24.0/123/messages');
   assert.equal(e.opts.headers['X-API-Key'], 'llave-prueba');
   assert.deepEqual({ ...e.body, text: undefined }, { messaging_product: 'whatsapp', recipient_type: 'individual', to: TEL, type: 'text', text: undefined });
   assert.equal(e.body.text.body, r.respuesta);
@@ -60,7 +59,7 @@ test('WhatsApp y SMS del mismo número son conversaciones distintas; reintentos 
   const { sms, enviados } = nuevo();
   await wa(sms, 'HOLA', 'a1');
   const r2 = await sms.procesar({ de: TEL, texto: '1', simular: false }); // por SMS: arranca de cero
-  assert.match(r2.respuesta, /Autoriza/);
+  assert.match(r2.respuesta, /Ley 1581/);
   const dup = await wa(sms, 'HOLA', 'a1');
   assert.equal(dup.duplicado, true);
   assert.equal(enviados.length, 1);

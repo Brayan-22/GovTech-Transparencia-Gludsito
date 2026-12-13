@@ -34,7 +34,8 @@ function leerConfig(env = process.env) {
     // WhatsApp por Kapso: misma conversación, otro canal. Sin llave o sin número queda simulado.
     kapsoKey: env.KAPSO_API_KEY || '',
     kapsoPhoneId: env.KAPSO_PHONE_NUMBER_ID || '',
-    kapsoUrl: (env.KAPSO_API_URL || 'https://api.kapso.ai/meta/whatsapp').replace(/\/+$/, ''),
+    // Proxy de Kapso hacia la Graph API de Meta: la versión va en la ruta (docs.kapso.ai, «Send a message»).
+    kapsoUrl: (env.KAPSO_API_URL || 'https://api.kapso.ai/meta/whatsapp/v24.0').replace(/\/+$/, ''),
     waMax: Math.max(0, num(env.WHATSAPP_MAX, 300)),
   };
 }
@@ -100,8 +101,8 @@ function cifrarTel(secreto, numero) {
 
 const DANO_SMS = { 1: 'Perdí el puesto o local', 2: 'Perdí la mercancía', 3: 'Perdí mercancía y puesto' };
 const M = {
-  consent: 'Llego (prototipo, datos ficticios). Autoriza usar sus datos (Ley 1581)? 1 Si 2 No',
-  datos: 'Envie: cedula, nombre, ciudad (1 Manizales 2 Pereira 3 Cali). Ej: 9001234567, Rosa Perez, 3',
+  // Primer mensaje: aviso de prototipo, autorizacion (Ley 1581) y pedido de datos en un solo SMS de 160.
+  consent: 'Llego: prototipo, datos ficticios. Enviar sus datos autoriza su uso (Ley 1581). Envie cedula, nombre, ciudad (1 Manizales 2 Pereira 3 Cali). 2=no autorizo',
   dupAjena: 'Esa cedula (o una muy parecida) ya esta inscrita. Consulte desde el numero con que se inscribio o en un punto de entrega.',
   datosMal: 'Revise: cedula (solo numeros), nombre y ciudad 1, 2 o 3. Ej: 9001234567, Rosa Perez, 3',
   venta: 'Que vende y que le paso? Ej: arepas, 1 (1 puesto 2 mercancia 3 ambos)',
@@ -263,14 +264,11 @@ function createSms({ store: st, env, fetchImpl } = {}) {
 
   function flujo(s, t, h, canal = 'sms') {
     const texto = String(t || '').trim();
-    if (!s) return { respuesta: M.consent, nueva: { estado: 'consent' } };
+    if (!s) return { respuesta: M.consent, nueva: { estado: 'datos', draft: {} } };
     const l = lc(texto);
-    if (s.estado === 'consent') {
-      if (texto === '1' || l.startsWith('si')) return { respuesta: M.datos, nueva: { ...s, estado: 'datos', draft: {} } };
-      if (texto === '2' || l.startsWith('no')) return { respuesta: M.sinAuth, borrar: true };
-      return { respuesta: M.consent };
-    }
     if (s.estado === 'datos') {
+      // Enviar los datos es la autorizacion; la salida es 2 o NO.
+      if (texto === '2' || l === 'no' || l === 'no autorizo') return { respuesta: M.sinAuth, borrar: true };
       const [cedRaw, nombreRaw, ciuRaw] = texto.split(',').map(x => x.trim());
       const ced = C.digits(cedRaw), nombre = nombreRaw || '', ciudad = ciudadDe(ciuRaw);
       if (!ced || ced.length < 6 || ced.length > 10 || nombre.length < 3 || !ciudad) return { respuesta: M.datosMal };
@@ -412,4 +410,4 @@ function createSms({ store: st, env, fetchImpl } = {}) {
   return { cfg, procesar, enviar, enviarWhatsapp, whatsapp, enviarCodigo, presupuesto, limiteSimulador, debugPayload };
 }
 
-module.exports = { createSms, leerConfig, gsm7, verificarFirma, extraer, extraerKapso, e164 };
+module.exports = { mensajes: M, createSms, leerConfig, gsm7, verificarFirma, extraer, extraerKapso, e164 };
