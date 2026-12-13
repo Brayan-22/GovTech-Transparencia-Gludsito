@@ -12,5 +12,5 @@
     "eval": "node scripts/eval.js",
     "clickhouse:cargar": "node --env-file=../.env scripts/cargar-clickhouse.js"
   },
-  "license": "MIT"
+  "license": "GPL-3.0-only"
 }
