@@ -272,7 +272,7 @@
           <li><i aria-hidden="true">${ico('check', 20)}</i><span><b>Recibe y confirma</b> con su código LLEGÓ</span></li>
           <li><i aria-hidden="true">${ico('eye', 20)}</i><span><b>Cualquiera lo sigue</b>, sin ver nombres ni cédulas</span></li>
         </ol>
-        <div class="row"><a class="btn sun" href="https://wa.me/573115950596?text=HOLA" target="_blank" rel="noopener">${ico('chat')} Inscribir mi negocio por WhatsApp</a><a class="btn line" href="#comerciante">Probar sin celular</a>${API.ok ? `<button class="btn line nw" data-act="jump" data-to="s-sigue">${ico('shield', 18)} Sigue un apoyo</button>` : ''}<button class="btn line" data-act="jump" data-to="s-donar">${ico('heart')} Quiero donar<span class="arr" aria-hidden="true">${ico('arrow', 18)}</span></button></div>
+        <div class="row"><a class="btn sun" href="https://wa.me/573115950596?text=HOLA" target="_blank" rel="noopener">${ico('chat')} Inscribir mi negocio por WhatsApp</a><a class="btn line" href="#comerciante">Ver la demo del chat</a>${API.ok ? `<button class="btn line nw" data-act="jump" data-to="s-sigue">${ico('shield', 18)} Sigue un apoyo</button>` : ''}</div>
         <button class="linkbtn" data-act="report" style="margin-top:6px">${ico('mega', 18)} Reportar algo raro, sin dar mi nombre</button>
       </div>
       <div class="hnow">
@@ -293,8 +293,8 @@
       </div>
     </div></section>
     <div class="awning" aria-hidden="true"></div>
-    ${trackSec()}${citiesSec()}${entitiesSec()}${toolsSec()}${realSec()}${pruebaSec()}${chainSec()}
-    ${fold('reactiva', 'Reactivación: quién volvió a vender', reactivSec())}${fold('donar', 'Muro de necesidades', muroSec())}${fold('ultimo', 'Últimas entregas', feedSec())}${fold('datos', 'Tus datos y descargas', privacySec())}`;
+    ${trackSec()}${pruebaSec()}${citiesSec()}${toolsSec()}${chainSec()}
+    ${fold('entidades', 'Quién entrega y cuánto le confirmaron', entitiesSec())}${fold('real', 'Cuánta plata se contrató: SECOP II y DANE', realSec())}${fold('reactiva', 'Reactivación: quién volvió a vender', reactivSec())}${fold('donar', 'Muro de necesidades', muroSec())}${fold('ultimo', 'Últimas entregas', feedSec())}${fold('datos', 'Tus datos y descargas', privacySec())}`;
   }
   // Secciones del final de la portada: plegadas por defecto. Qué está abierto sobrevive a los renders.
   const OPEN = new Set();
@@ -1681,7 +1681,7 @@
     const modo = tourOpen || S.guia === 'off' ? '' : !S.guia ? (done ? '' : 'hola') : S.guia;
     g.hidden = !modo; document.body.classList.toggle('conguia', !!modo);
     if (!modo) return;
-    if (modo === 'hola') { g.innerHTML = `<div class="gtxt"><b>¿Primera vez? Te mostramos Llegó en 7 pasos</b><span>La historia de un apoyo, desde que un comerciante se inscribe hasta que cualquiera puede comprobar que le llegó. Toma unos 3 minutos.</span></div><div class="gbtn"><button class="btn sun sm" data-act="guiaon">Empezar el recorrido</button><button class="linkbtn" data-act="guiaoff">Ahora no</button></div>`; return; }
+    if (modo === 'hola') { g.innerHTML = `<div class="gtxt"><b>¿Primera vez? Recorrido de 3 minutos</b></div><div class="gbtn"><button class="btn sun sm" data-act="guiaon">Empezar el recorrido</button><button class="linkbtn" data-act="guiaoff">Ahora no</button></div>`; return; }
     if (modo === 'fin') { g.innerHTML = `<div class="gtxt"><b>${ico('check', 18)} Eso es Llegó</b><span>Un apoyo se sigue de principio a fin, nadie recibe dos veces y cualquiera puede comprobarlo sin ver datos personales. Hoy es el sismo; sirve igual para la próxima emergencia en Colombia.</span></div><div class="gbtn"><button class="btn sun sm" data-act="jump" data-to="s-prueba">Ahora intenta hacer trampa</button><button class="linkbtn" data-act="guiaoff">Cerrar</button></div>`; return; }
     const n = Math.max(0, Math.min(STEPS.length - 1, S.guiaN || 0)), st = STEPS[n], gu = GUIA[n];
     const hecho = !!S.steps[st[0]], aqui = gu[0] === view() || (n === 6 && view() === 'apoyo');
