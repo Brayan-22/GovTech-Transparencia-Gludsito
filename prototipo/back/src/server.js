@@ -50,6 +50,29 @@ const authorized = req => {
 // Identificador del dispositivo para el límite de reportes y de login: un hash, nunca la IP en claro.
 const clientId = req => crypto.createHash('sha256').update(L.clientIp(req)).digest('hex').slice(0, 16);
 
+// Límite de la consulta pública de constancias: cada código inexistente cuenta como un fallo y, pasado el
+// máximo, el cliente queda bloqueado un rato (ni con un código bueno). Frena el barrido de códigos.
+const CONSTANCIA_MAX_FALLOS = 15;
+const CONSTANCIA_VENTANA_MS = 10 * 60 * 1000;
+const fallosConstancia = new Map(); // cliente -> { n, desde }
+const constanciaBloqueada = cli => {
+  const f = fallosConstancia.get(cli);
+  if (!f) return false;
+  if (Date.now() - f.desde > CONSTANCIA_VENTANA_MS) { fallosConstancia.delete(cli); return false; }
+  return f.n >= CONSTANCIA_MAX_FALLOS;
+};
+function consultarConstancia(req, res, codigo) {
+  const cli = clientId(req);
+  if (constanciaBloqueada(cli)) { res.setHeader('Retry-After', String(Math.ceil(CONSTANCIA_VENTANA_MS / 1000))); return send(res, 429, { error: 'Demasiadas consultas de códigos que no existen. Espera unos minutos.' }); }
+  const r = S.constancia(st, codigo);
+  if (r.status === 404) {
+    const f = fallosConstancia.get(cli);
+    if (f && Date.now() - f.desde <= CONSTANCIA_VENTANA_MS) f.n++;
+    else { if (fallosConstancia.size > 5000) fallosConstancia.clear(); fallosConstancia.set(cli, { n: 1, desde: Date.now() }); }
+  }
+  return out(res, r);
+}
+
 function sendFile(res, type, name, body) {
   res.writeHead(200, { 'Content-Type': type, 'Content-Disposition': `attachment; filename="${name}"`, 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' });
   res.end(body);
@@ -74,11 +97,15 @@ const routes = [
   ['GET', /^\/api\/programas$/, (req, res) => send(res, 200, st.programas)],
   ['GET', /^\/api\/catalogo$/, (req, res) => send(res, 200, { ciudades: C.CITIES, comunas: C.ZONES, tipos_apoyo: C.SUPPORTS, fuentes: S.GIVERS_ALL, categorias_reporte: S.REPORT_CATS, umbral_privacidad: C.MIN_CELL })],
   ['GET', /^\/api\/publico$/, (req, res) => send(res, 200, S.publico(st))],
-  ['GET', /^\/api\/constancias\/([A-Za-z0-9-]{4,20})$/, (req, res, m) => out(res, S.constancia(st, m[1]))],
+  ['GET', /^\/api\/constancias\/([A-Za-z0-9-]{4,20})$/, (req, res, m) => consultarConstancia(req, res, m[1])],
+  // Datos abiertos: el tablero agregado (el mismo de /api/publico) y la bitácora completa, sin datos personales.
+  ['GET', /^\/api\/abiertos\/(tablero|bitacora)\.(csv|json)$/, (req, res, m) => { const a = S.abiertos(st, m[1], m[2]); return sendFile(res, m[2] === 'csv' ? 'text/csv; charset=utf-8' : 'application/json; charset=utf-8', a.nombre, a.cuerpo); }],
   ['POST', /^\/api\/reportes$/, async (req, res) => out(res, S.reportar(st, await readJson(req), clientId(req)), 201)],
   // Fuentes de apoyo
   ['POST', /^\/api\/consultas$/, async (req, res) => out(res, S.consulta(st, await readJson(req))), true],
   ['POST', /^\/api\/entregas$/, async (req, res) => out(res, await S.entregar(st, await readJson(req), DEMO), 201), true],
+  // Solo demo: refleja en la API una entrega que la página simuló en el navegador (ver store.entregarEspejo).
+  ['POST', /^\/api\/entregas\/espejo$/, async (req, res) => out(res, S.entregarEspejo(st, await readJson(req), DEMO), 201), true],
   ['POST', /^\/api\/entregas\/(E\d+)\/confirmar$/, async (req, res, m) => out(res, S.confirmar(st, m[1], (await readJson(req)).codigo)), true],
   ['POST', /^\/api\/entregas\/(E\d+)\/sin-confirmar$/, (req, res, m) => out(res, S.sinConfirmar(st, m[1])), true],
   // Comerciante: «Esto no me llegó»
@@ -123,4 +150,4 @@ if (require.main === module) {
   const stop = () => server.close(() => process.exit(0));
   process.on('SIGTERM', stop); process.on('SIGINT', stop);
 }
-module.exports = { server, clientId, auth };
+module.exports = { server, clientId, auth, CONSTANCIA_MAX_FALLOS };

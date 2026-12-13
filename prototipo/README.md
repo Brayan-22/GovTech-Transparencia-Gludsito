@@ -164,11 +164,14 @@ los funcionarios pueden crear otros (pestaña Programas o `POST /api/funcionario
 | GET | `/api/salud` | Estado del servicio |
 | GET | `/api/catalogo` | Ciudades, comunas, tipos de apoyo, fuentes y categorías de reporte |
 | GET | `/api/publico` | Datos abiertos agregados, con la verificación de privacidad |
-| GET | `/api/constancias/:codigo` | Verificar una constancia LG sin datos personales |
+| GET | `/api/constancias/:codigo` | «Sigue tu apoyo»: los seis pasos de una constancia `LG-XXXX-XXXX` con sus huellas, sin datos personales (bloquea 10 min tras 15 códigos inexistentes) |
+| GET | `/api/abiertos/tablero.csv` y `.json` | Datos abiertos: tablero agregado (mínimo 10 personas por grupo) |
+| GET | `/api/abiertos/bitacora.csv` y `.json` | Datos abiertos: bitácora completa para recalcular la cadena |
 | POST | `/api/reportes` | Reporte anónimo (máximo 3 por dispositivo al día) |
 | POST | `/api/login` | Acceso temporal: `{"usuario", "clave"}` devuelve un token de sesión (429 tras 10 fallos) |
 | POST | `/api/consultas` | Fuente de apoyo: ¿ya tiene un apoyo de este tipo? Responde solo sí o no |
 | POST | `/api/entregas` | Registrar una entrega; genera el código LLEGÓ (en modo demo viene en la respuesta) |
+| POST | `/api/entregas/espejo` | Solo demo: refleja en la API una entrega hecha en la interfaz (sin cédula) para poder seguirla |
 | POST | `/api/entregas/:id/confirmar` | Confirmar con el código que dicta el comerciante |
 | POST | `/api/entregas/:id/sin-confirmar` | Cerrar la entrega sin código |
 | POST | `/api/entregas/:id/disputa` | El comerciante dice que no le llegó |
@@ -190,7 +193,9 @@ los funcionarios pueden crear otros (pestaña Programas o `POST /api/funcionario
 | POST | `/api/funcionarios/programas` | Crear un programa nuevo |
 
 El estado vive en memoria y se reinicia con el contenedor. La interfaz todavía funciona en modo
-demo con su propio estado en el navegador; conectar cada vista a estas rutas es el siguiente paso.
+demo con su propio estado en el navegador; las entregas, confirmaciones y disputas se reflejan en la
+API con `/api/entregas/espejo` para que «Sigue tu apoyo» y los datos abiertos las muestren. Conectar
+el resto de vistas a estas rutas es el siguiente paso.
 
 ## Qué hay
 

@@ -9,6 +9,7 @@
     "start": "node src/server.js",
     "test": "node --test test/*.test.js",
     "datos": "node scripts/actualizar-datos.js",
+    "eval": "node scripts/eval.js",
     "clickhouse:cargar": "node --env-file=../.env scripts/cargar-clickhouse.js"
   },
   "license": "MIT"
