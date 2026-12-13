@@ -9,12 +9,16 @@ Track Transparencia (MinTIC) · GovTech Hackathon 2026 · máximo 2 minutos (met
 El protagonista es el comerciante informal, no la tecnología. El video responde, en este orden, lo
 que mira el jurado:
 
-| Criterio | Peso | Dónde se responde |
+| Criterio (rúbrica del reto, `docs/reto-transparencia.md`) | Peso | Dónde se responde |
 |---|---|---|
-| Pertinencia: ¿resuelve lo que pidió MinTIC? | 30 % | Escenas 1, 2, 4 y 5 (quién recibió qué, duplicados, a quién no le ha llegado) |
-| Viabilidad: ¿la entidad lo puede usar? | 25 % | Escena 8 (se conecta con lo que ya existe, sin datos personales públicos) |
-| Impacto: ¿a cuántos les sirve? | 25 % | Escenas 1 y 8 (tres ciudades, cualquier emergencia) |
-| Ejecución: ¿funciona y se entiende? | 20 % | Escenas 3 a 7 (demo real en el celular) |
+| Impacto público: un apoyo se sigue de principio a fin y el comerciante sabe en qué va | 30 % | Escenas 1, 2, 4 y 5 (quién recibió qué, a quién no le ha llegado) |
+| Solución técnica: cruce de las tres ciudades, duplicidades, solo agregados, datos abiertos | 25 % | Escenas 5, 6 y 7 (consulta sí o no, duplicado detenido, alertas, tablero sin nombres) y la cifra de SECOP de la escena 1 |
+| Innovación: llegar al informal por canales que ya usa y abrir la información | 20 % | Escenas 4 y 7 (inscripción por chat, bitácora que cualquiera verifica) |
+| Viabilidad: gama baja, pocas habilidades digitales, sin datos personales reales | 15 % | Escenas 4 y 8 (el celular que ya tiene, datos del Estado, cualquier emergencia) |
+| Pitch: la historia de un comerciante | 10 % | Escenas 4 a 7 (se registra, recibe, confirma y se ve en el tablero) |
+
+Pendiente al revisar el video: la escena 4 dice «por WhatsApp», que en `master` es una simulación
+en la página; el canal que usa la API es el SMS.
 
 Voz: la de una compañera del equipo (grabada por ella o con su clon de ElevenLabs; ver «Grabación
 de la voz»), español de Colombia, trato de «usted», sereno y cercano. Conteo aproximado: 250

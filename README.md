@@ -4,6 +4,9 @@ Registro único de apoyos para comerciantes y vendedores informales afectados po
 Manizales, Pereira y Cali. Prototipo del reto «Apoyos que se pueden seguir» (track Transparencia,
 MinTIC) del GovTech Hackathon 2026.
 
+> **La tesis:** un apoyo no cuenta porque alguien diga que lo entregó. Cuenta cuando quien lo recibe
+> confirma que le llegó, y esa confirmación la puede comprobar cualquiera sin saber quién es.
+
 ## Qué es y qué problema resuelve
 
 Tras el sismo, cada ciudad lleva su propio registro y las ayudas de alcaldías, Gobierno nacional y
@@ -184,6 +187,8 @@ npm run eval                  # caso dorado oculto (ver docs/hitos.md)
 - [`prototipo/README.md`](prototipo/README.md): flujo por perfiles, bitácora, analítica, anomalías, canal SMS y API.
 - [`docs/hitos.md`](docs/hitos.md): qué se promete, cómo se verifica y qué no está probado.
 - [`infra/README.md`](infra/README.md): despliegue en AWS, decisiones y costos.
+- [`docs/reto-transparencia.md`](docs/reto-transparencia.md): el enunciado del reto y cómo se califica.
+- [`docs/auditoria/README.md`](docs/auditoria/README.md): auditoría de la propuesta (tesis, adopción, uso de IA, alcance y demo).
 
 ## Licencia
 

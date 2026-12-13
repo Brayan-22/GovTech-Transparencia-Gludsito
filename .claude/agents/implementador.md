@@ -16,10 +16,9 @@ decisiones y te entrega una tarea concreta. Tu trabajo es ejecutarla bien, no re
 3. Haz el cambio mínimo que cumple el encargo. Nada de refactors, abstracciones ni "mejoras" que no se
    pidieron.
 4. Verifica corriendo los comandos reales del proyecto:
-   - Build: <PENDIENTE: aún no hay stack definido; usar el comando que indique el encargo o el
-     `CLAUDE.md`>
-   - Tests: <PENDIENTE>
-   - Lint / type-check: <PENDIENTE>
+   - Build: no hay; la interfaz es estática. Para levantar todo: `cd prototipo && docker compose up --build`.
+   - Tests: `cd prototipo/back && OTS_DESACTIVADO=1 npm test` (y `npm run eval` si se tocó `anomalias.js`).
+   - Lint / type-check: no hay; `node --check prototipo/front/app.js` revisa la sintaxis de la interfaz.
    Si fallan, busca la causa raíz, corrige y vuelve a correrlos. Después de 3 intentos fallidos sobre
    el mismo problema, detente y repórtalo.
 5. Consulta Context7 solo si dudas de la API de una librería concreta.

@@ -8,7 +8,7 @@ Para verificarlo todo:
 ```bash
 cd prototipo
 docker compose up -d --build     # abre http://localhost:8080
-cd back && npm test              # 49 pruebas automáticas
+cd back && npm test              # 70 pruebas automáticas
 npm run eval                     # caso dorado oculto
 ```
 
@@ -16,7 +16,7 @@ npm run eval                     # caso dorado oculto
 
 | # | Hito (lo que pide el reto) | Cómo se verifica | Evidencia |
 |---|---|---|---|
-| 1 | **Registro por un canal sencillo.** El comerciante se inscribe por WhatsApp con su cédula y su negocio. | Vista *Comerciante*: escribir `hola` y seguir la conversación. | Recorrido de la demo, paso 1. |
+| 1 | **Registro por un canal sencillo.** El comerciante se inscribe por chat con su cédula y su negocio: por SMS con el motor de la API, o en el simulador de WhatsApp de la página (sin número real). | Vista *Comerciante*: elegir «SMS, sin datos», escribir `HOLA` y seguir la conversación. | Recorrido de la demo, paso 1. |
 | 2 | **Registro único de las tres ciudades.** Una sola base para Manizales, Pereira y Cali. | `GET /api/salud` devuelve el total de personas del registro único. | Prueba «salud y catálogo». |
 | 3 | **Duplicidades detectadas antes de entregar.** No se entrega dos veces el mismo tipo de apoyo a la misma persona, sin importar la ciudad ni la fuente. | `POST /api/entregas` dos veces con la misma cédula y el mismo apoyo: la segunda responde 409. | Prueba «consulta sí o no, entrega con código LLEGÓ y bloqueo de duplicado». |
 | 4 | **Cédula verificada en la Registraduría.** Una cédula cancelada por muerte no recibe. | `POST /api/funcionarios/verificar-cedula` con `9555000111` (cédula de prueba). Con `CROMA_API_KEY` consulta la Registraduría real vía Croma. | Pruebas «una cédula fallecida no puede recibir» y «Croma real: traduce las respuestas y degrada a “por confirmar”». |
