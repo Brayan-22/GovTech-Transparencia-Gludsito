@@ -304,7 +304,7 @@
     const worst = rows.slice().sort((a, b) => b.w - a.w)[0];
     const sw = (cls) => `<i class="sw ${cls}" style="display:inline-block;width:14px;height:14px;vertical-align:-2px;margin-right:4px"></i>`;
     return `<section class="band" id="s-ciudades"><div class="wrap">
-      <div class="sechead"><h2>${esc(worst.city)} es la ciudad con más comercios esperando</h2><p class="muted">Cada barra es el total de comercios inscritos en la ciudad, aunque aparezcan en varias listas.${API.ok ? ` <button class="linkbtn" data-act="jump" data-to="s-datos">${ico('copy', 18)} Descarga los datos</button>` : ''}</p></div>
+      <div class="sechead"><h2><i class="hico" aria-hidden="true">${ico('pin', 24)}</i>${esc(worst.city)} es la ciudad con más comercios esperando</h2><p class="muted">Cada barra es el total de comercios inscritos en la ciudad, aunque aparezcan en varias listas.${API.ok ? ` <button class="linkbtn" data-act="jump" data-to="s-datos">${ico('copy', 18)} Descarga los datos</button>` : ''}</p></div>
       <div class="citygrid">${mapSvg(rows)}<div>
       ${rows.map(x => { const pc = x.total ? x.c / x.total * 100 : 0, pr = x.total ? x.r / x.total * 100 : 0; return `<div class="crow">
         <div class="cname">${esc(x.city)}</div>
@@ -439,7 +439,7 @@
     const com = s.para_comerciantes;
     const top = com.lista.filter(x => x.valor >= 1e8).slice(0, 5);
     return `<section class="band" id="s-real"><div class="wrap">
-      <div class="sechead"><h2>Desde el sismo se firmaron ${num(ahora.n)} contratos de urgencia en las tres ciudades. SECOP dice cuánto se contrató, no a quién le llegó</h2><p class="muted">Datos reales y públicos, no del prototipo. En el mismo periodo de 2025 fueron ${num(antes.n)}. <b>Una cifra no es una acusación:</b> SECOP muestra lo contratado y las entidades pueden reportar los pagos después.</p></div>
+      <div class="sechead"><h2><i class="hico" aria-hidden="true">${ico('coin', 24)}</i>¿Cuánta plata se contrató tras el sismo?</h2><p class="muted">Se firmaron ${num(ahora.n)} contratos de urgencia en las tres ciudades. SECOP, el sistema donde el Estado publica sus contratos, dice cuánto se contrató, no a quién le llegó. Datos reales y públicos, no del prototipo. En el mismo periodo de 2025 fueron ${num(antes.n)}. <b>Una cifra no es una acusación:</b> SECOP muestra lo contratado y las entidades pueden reportar los pagos después.</p></div>
       <div class="big3"><div class="a"><b>${mil(ahora.v).replace(' mil millones', '<small> mil millones</small>')}</b><span>en contratos de urgencia manifiesta desde el ${esc(s.periodo.desde.split('-').reverse().join('/'))}</span></div><div class="b"><b>${mil(com.valor).replace(' mil millones', '<small> mil millones</small>')}</b><span>en ${com.contratos} contratos para comerciantes y unidades productivas</span></div><div class="c"><b>${num(REAL.reto.unidades_productivas_afectadas_cali)}</b><span>unidades productivas afectadas solo en Cali</span></div></div>
       <div class="two" style="margin-top:20px">
         <div><h3>Contratos para comerciantes, según SECOP II</h3>${top.map(x => `<div class="erow"><div class="ehead"><b>${esc(x.entidad.replace(/ - .*/, '').slice(0, 48))}</b><span class="epct">${mil(x.valor).replace(' mil millones', '')}<small> mil millones</small></span></div><small class="emeta">${esc(x.ciudad)} · ${esc(x.fecha)} · ${esc(x.objeto.slice(0, 120))}… ${x.url ? `<a href="${esc(x.url)}" target="_blank" rel="noopener">Ver en SECOP</a>` : ''}</small></div>`).join('')}</div>
@@ -475,7 +475,7 @@
     const fren = hechos.filter(x => x.frenado);
     const plata = fren.reduce((a, x) => a + (x.valor || 0), 0);
     return `<section class="band soft" id="s-prueba"><div class="wrap">
-      <div class="sechead"><h2>Ponlo a prueba: intenta hacer trampa</h2><p class="muted">Cinco trampas conocidas en la entrega de ayudas. Cada botón corre el intento contra las reglas reales de Llegó, en un registro aparte con datos ficticios: no cambia la demo.</p></div>
+      <div class="sechead"><h2><i class="hico" aria-hidden="true">${ico('shield', 24)}</i>Ponlo a prueba: intenta hacer trampa</h2><p class="muted">Cinco trampas conocidas en la entrega de ayudas. Toca un botón y mira cómo Llegó la frena. Es un simulacro con datos ficticios: no cambia nada de la demo.</p></div>
       <div class="simtop">
         <button class="btn" data-act="sim" ${simBusy ? 'disabled' : ''}>${ico('shield', 18)} ${simBusy === 'todos' ? 'Corriendo…' : 'Correr los cinco intentos'}</button>
         <ul class="simnum" aria-live="polite"><li><b>${hechos.length}</b> intentos</li><li><b>${fren.length}</b> frenados</li><li><b>${cop(plata)}</b> que no salieron</li></ul>
@@ -542,7 +542,7 @@
       : L.ok ? estadoBox(true, 'Sí, está completa', `Tu celular revisó los ${num(L.total)} pasos en ${L.ms} ms${L.enSello ? ' y coinciden con el sello' : L.enSello === false ? ', pero no coinciden con el último sello' : ''}. No tuvo que confiar en nosotros.`, false)
       : estadoBox(false, `No: está rota en el paso ${num(L.roto_en)}`, 'Lo que dice ese paso ya no es lo que se anotó al principio. El detalle técnico está más abajo.', false);
     return `<section class="band soft" id="s-bitacora"><div class="wrap">
-      <div class="sechead"><h2>Nadie puede cambiar lo que pasó sin que se note</h2><p class="muted">Cada entrega, confirmación y reclamo queda anotado como un eslabón unido al anterior. Si alguien cambia uno, la cadena se rompe y cualquiera lo ve. Luego se sella en Bitcoin, un registro público que nadie controla: ni la alcaldía, ni una fundación, ni nosotros. Sin cédulas ni nombres.</p></div>
+      <div class="sechead"><h2><i class="hico" aria-hidden="true">${ico('lock', 24)}</i>Nadie puede cambiar lo que pasó sin que se note</h2><p class="muted">Cada entrega, confirmación y reclamo queda anotado como un eslabón unido al anterior. Si alguien cambia uno, la cadena se rompe y cualquiera lo ve. Luego se sella en Bitcoin, un registro público que nadie controla: ni la alcaldía, ni una fundación, ni nosotros. Sin cédulas ni nombres.</p></div>
       ${v.ok ? estadoBox(true, 'Nadie ha cambiado nada', `${num(BIT.total)} pasos anotados y unidos uno a uno${BIT.sin_sellar ? `; ${num(BIT.sin_sellar)} esperan el próximo sello` : ''}.`)
         : estadoBox(false, `Alguien cambió el paso ${num(v.roto_en)}`, `La cadena se rompió ahí: desde ese paso no se puede confiar en lo anotado y no se puede sellar hasta revisarlo.${BIT.alteracion_demo ? ' Es la prueba de la demo: puedes deshacerla abajo.' : ''}`)}
       <p class="small muted chainlbl">Los últimos pasos, del más viejo al más nuevo:</p>
@@ -691,7 +691,7 @@
     if (!API.ok) return '';
     const mine = S.deliveries.filter(x => x.apiId).slice(-1)[0];
     return `<section class="band soft" id="s-sigue"><div class="wrap">
-      <div class="sechead"><h2>Un apoyo solo cuenta como entregado cuando quien lo recibe dice que le llegó</h2><p class="muted">Escribe el código de una constancia y mira cada paso: inscripción, cédula, cruce, entrega, confirmación y sello en Bitcoin. Con prueba que tu navegador recalcula.</p></div>
+      <div class="sechead"><h2><i class="hico" aria-hidden="true">${ico('search', 24)}</i>¿En qué va un apoyo?</h2><p class="muted">Un apoyo solo cuenta como entregado cuando quien lo recibe dice que le llegó. Escribe el código del comprobante de entrega (la constancia) y mira cada paso, desde la inscripción hasta la confirmación.</p></div>
       <form class="inline" data-form="track"><label class="sr" for="tcode">Código del apoyo</label><input id="tcode" name="code" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="LG-XXXX-XXXX" maxlength="20"><button class="btn">Sigue un apoyo</button></form>
       <p class="try">${ejemploBtn('')}${mine ? `<button data-act="ttry" data-code="${esc(mine.code)}">El último apoyo entregado en esta demo</button>` : '<span>Con tu propia entrega: hazla desde la vista «Fuente de apoyo».</span>'}</p>
     </div></section>`;
@@ -704,7 +704,7 @@
     const types = C.SUPPORTS.map(s => ({ s, n: live.filter(x => x.support === s).length }));
     const city = S.city === 'Todas' ? '' : ` en ${S.city}`;
     return `<section class="band soft" id="s-entidades"><div class="wrap">
-      <div class="sechead"><h2>Cada fuente de apoyo muestra cuánto entregó${city} y cuánto le confirmaron</h2><p class="muted">Alcaldías, Gobierno, fundaciones y donantes privados. Verde: confirmado con el código LLEGÓ. Claro: sin confirmar.</p></div>
+      <div class="sechead"><h2><i class="hico" aria-hidden="true">${ico('users', 24)}</i>¿Quién entrega${city} y cuánto le confirmaron?</h2><p class="muted">Cada fuente de apoyo muestra lo que entregó y lo que los comerciantes confirmaron. Alcaldías, Gobierno, fundaciones y donantes privados. Verde: confirmado con el código LLEGÓ. Claro: sin confirmar.</p></div>
       <div class="two">
         <div>${ents.filter(x => x.n >= C.MIN_CELL).map(x => `<div class="erow"><div class="ehead"><b>${esc(x.g)}</b><span class="epct">${Math.round(x.c / x.n * 100)} %<small> confirmado</small></span></div><div class="bar" style="width:${Math.max(4, x.n / max * 100)}%"><i class="c" style="width:${x.c / x.n * 100}%"></i><i class="r" style="width:${(x.n - x.c) / x.n * 100}%"></i></div><small class="emeta">${num(x.n)} entregas${x.dec ? ` · ${Math.min(100, Math.round(x.n / x.dec * 100))} % de lo que declaró` : ''}${x.dp ? ` · ${short(x.dp)} en disputa` : ''}</small></div>`).join('') || '<p class="muted">Aún no hay entregas suficientes para publicar en esta ciudad.</p>'}
         ${(() => { const sm = ents.filter(x => x.n < C.MIN_CELL); return sm.length ? `<p class="muted small" style="margin:12px 0 0">Con menos de ${C.MIN_CELL} entregas, sin detalle: ${sm.map(x => esc(x.g)).join(', ')}.</p>` : ''; })()}</div>
@@ -790,7 +790,7 @@
     const reps = S.reports.filter(x => inCity(x.city));
     const byCat = CATS.map(c => [c, reps.filter(x => x.category === c).length]).filter(x => x[1]);
     return `<section class="band deep" id="s-verificar"><div class="wrap">
-      <div class="sechead"><h2>¿Te mostraron una constancia o viste algo raro?</h2><p class="muted">Cualquier persona puede verificar un código de entrega o reportar una irregularidad, sin registrarse y sin dar su nombre.</p></div>
+      <div class="sechead"><h2><i class="hico" aria-hidden="true">${ico('mega', 24)}</i>¿Te mostraron un comprobante o viste algo raro?</h2><p class="muted">Cualquier persona puede verificar un código de entrega o reportar una irregularidad, sin registrarse y sin dar su nombre.</p></div>
       <div class="tools">
         <div class="panel">
           <h3>Verifica una constancia</h3>

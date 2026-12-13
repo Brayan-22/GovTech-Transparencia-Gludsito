@@ -112,7 +112,7 @@ body[data-view]:not([data-view=inicio]) .links{display:none}
 .links::-webkit-scrollbar{display:none}.links button:last-child{margin-right:28px}}
 .enarrow,.enter svg{display:none}
 /* un enlace de sección no se muestra si su sección no está en la página (bitácora sin API) */
-body:not(:has(#s-sigue)) .links [data-to=s-sigue],body:not(:has(#s-bitacora)) .links [data-to=s-bitacora],body:not(:has(#s-real)) .links [data-to=s-real]{display:none}
+body:not(:has(#s-sigue)) .links [data-to=s-sigue],body:not(:has(#s-prueba)) .links [data-to=s-prueba],body:not(:has(#s-real)) .links [data-to=s-real]{display:none}
 @media(max-width:600px){.top{gap:8px}.logo{gap:6px}.logo svg{width:32px;height:32px}.logo .word{font-size:22px}.out{width:44px;padding:0;justify-content:center}.out .lbl{display:none}.ewide{display:none}.enarrow{display:inline}.enter svg{display:block;flex:none;margin-right:-4px}.enter{gap:4px;max-width:calc(100vw - 248px)}.enarrow{overflow:hidden;text-overflow:ellipsis}.seg{max-width:100%;flex-wrap:wrap}body[data-view]:not([data-view=inicio]) .role{display:none}.enter{white-space:nowrap;padding:0 12px;font-size:15px}.tourbtn .lbl{display:none}.tourbtn{padding:0 16px 0 8px}}
 
 /* secciones plegadas al final de la portada: cerradas por defecto; la navegación las abre */
@@ -595,6 +595,8 @@ details.tech ul.acts{max-height:min(360px,50vh)}
 .geomap .leaflet-bar a{width:40px;height:40px;line-height:40px;font-size:20px}
 /* pantallas bajas: el recorrido queda solo en su círculo (el texto sigue para lectores de pantalla) */
 @media(max-height:760px){.tourbtn{padding:0 6px;min-height:52px;gap:0}.tourbtn>span:last-child{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}}
+/* ícono de cada sección pública: orienta sin leer */
+.hico{display:grid;place-items:center;width:48px;height:48px;border-radius:50%;background:var(--sun);color:var(--onsun);margin:0 0 14px}
 /* medida del reto en la portada */
 .meta{display:flex;gap:14px;align-items:center;margin:14px 0 10px;padding:14px 16px;border-radius:var(--r);background:#ffffff14}
 .meta b{font-family:var(--disp);font-weight:800;font-size:clamp(34px,4vw,46px);line-height:1;color:var(--sun);font-variant-numeric:tabular-nums;white-space:nowrap}
@@ -650,10 +652,10 @@ body[data-view]:not([data-view=inicio]) .top .a11yb{color:var(--onm);border-colo
   <nav class="links" aria-label="Secciones">
     <button data-act="jump" data-to="s-sigue">Sigue un apoyo</button>
     <button data-act="jump" data-to="s-ciudades">Ciudades</button>
-    <button data-act="jump" data-to="s-entidades">Fuentes de apoyo</button>
-    <button data-act="jump" data-to="s-verificar">Verificar y reportar</button>
+    <button data-act="jump" data-to="s-entidades">Quién entrega</button>
+    <button data-act="jump" data-to="s-verificar">Reportar</button>
     <button data-act="jump" data-to="s-real">Contratos</button>
-    <button data-act="jump" data-to="s-bitacora">Bitácora</button>
+    <button data-act="jump" data-to="s-prueba">A prueba de trampas</button>
     <button data-act="jump" data-to="s-reactiva">Reactivación</button>
     <button data-act="jump" data-to="s-donar">Donar</button>
     <button data-act="jump" data-to="s-datos">Tus datos</button>
