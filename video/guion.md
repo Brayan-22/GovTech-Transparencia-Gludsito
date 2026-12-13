@@ -50,16 +50,16 @@ limpia con «Llego» sin tilde: **la tilde llega con «llegó»** (ver «Animaci
 
 **Material:** animación Remotion.
 
-### 2. La solución · 25 palabras · ~10 s
+### 2. La solución · 13,5 s (versión final)
 
 **Voz:**
 > Llegó es un registro único de las tres ciudades. Se verifica antes de entregar, y la ayuda cuenta
-> cuando el comerciante confirma que le llegó.
+> cuando el comerciante confirma que le llegó. No reemplaza a nadie: une lo que ya hacen las
+> alcaldías, la nación y los donantes.
 
-**Se ve:** el logo ya completo se reduce a una esquina; tres pasos en íconos: verificar, entregar,
-confirmar. Un mapa mínimo con las tres ciudades unidas en un solo registro.
-
-**Material:** animación Remotion (`Marca.tsx` ya compuesta).
+**Se ve:** logo pequeño, tarjeta «Registro único» con las tres ciudades, tres pasos (verificar, entregar,
+confirmar, con «Le llegó») y una barra «No reemplaza a nadie: une lo que ya hacen» con las fuentes
+Alcaldías, Nación y Donantes.
 
 ### 3. Rosa se inscribe · 34 palabras · ~14 s
 
@@ -76,18 +76,17 @@ un celular básico con SMS (+57 304 673 7700) y el mismo registro en 3 mensajes,
 **Material:** captura nueva del chat real de WhatsApp; captura del SMS; `public/assets/whatsapp-inscripcion.mp4`
 solo como respaldo (era un simulador).
 
-### 4. Duplicado detenido y entrega confirmada · 33 palabras · ~13,5 s
+### 4. Duplicado detenido y entrega confirmada · 14,9 s (versión final)
 
 **Voz:**
 > Antes de entregarle un apoyo, la entidad consulta: sí o no, ¿ya lo tiene? Si otra intenta
 > repetirlo, Llegó lo detiene. Rosa dicta su código de cuatro dígitos y la entrega queda confirmada.
+> La entidad nunca ve la lista completa: solo la respuesta que necesita.
 
-**Se ve:** vista «Fuente de apoyo»: consulta de cédula → respuesta solo «sí / no»; luego otra fuente
-consulta lo mismo → aviso de duplicado («Duplicado evitado»); en el chat llega el código de 4 dígitos,
-Rosa lo dicta y aparece «Confirmada».
+**Se ve:** vista «Fuente de apoyo» (consulta sí/no y duplicado detenido), chat con el código y la
+constancia; última frase en pantalla: «Solo ve la respuesta que necesita, nunca la lista completa».
 
-**Material:** `public/assets/fuente-entrega.mp4`, `public/assets/duplicado.mp4`; captura del mensaje
-de código en el chat.
+**Material:** `public/assets/fuente-entrega.mp4`, `public/assets/duplicado.mp4`; chat dibujado en Remotion.
 
 ### 5. ESTADO y PLATA · 33 palabras · ~13,5 s
 
@@ -116,31 +115,56 @@ rota al simular un cambio. Rótulo: «Cada acto se encadena por hash y se sella 
 **Material:** `public/assets/funcionario-sin-apoyo.mp4`, `anomalias.mp4`, `tablero-publico.mp4`,
 `bitacora-alterada.mp4`; captura nueva del geovisor.
 
-### 7. Viabilidad · 22 palabras · ~9 s
+### 6b. Sigue un apoyo · 12,3 s (agregada en la fase 2)
+
+**Voz** (`public/audio/v2/scene_06b.mp3`, misma voz y modelo `eleven_flash_v2_5`):
+> Y cualquier persona puede seguir un apoyo con su código, paso a paso: inscrito, verificado, cruzado,
+> entregado, confirmado y sellado. Cada paso deja una huella que se comprueba en el navegador.
+
+**Se ve:** celular con la constancia de ejemplo («Sigue un apoyo»); a la derecha, los seis pasos que
+aparecen cuando la voz los nombra; al final, «Cada paso deja una huella que se comprueba en el navegador».
+
+**Material:** `public/assets/sigue-apoyo.mp4` (grabado del sitio desplegado).
+
+### 6c. Descarga los datos · 6,7 s (agregada en la fase 2)
+
+**Voz** (`public/audio/v2/scene_06c.mp3`): el texto de pronunciación va escrito para el TTS; en pantalla dice «CSV y JSON».
+> Y los datos son abiertos: el tablero y la bitácora se descargan en ce, ese, uve y yéison, sin nombres
+> ni cédulas.
+
+**Se ve:** celular con la sección «Descarga los datos»; frases: «Los datos son abiertos», «Tablero y
+bitácora», «Descarga en CSV y JSON», «Sin nombres ni cédulas».
+
+**Material:** `public/assets/descargas.mp4`.
+
+### 7. Viabilidad · 15,2 s (versión final)
+
+**Voz:** (en el TTS: «datos punto gov punto co»)
+> Funciona en el celular que ya tienen, por chat, sin instalar nada. Usa datos abiertos de datos.gov.co
+> y cifras del DANE. Una pregunta a la vez, opciones con números y lectura en voz alta para quien la
+> necesite.
+
+**Se ve:** chat de una pregunta a la vez con opciones numeradas; rótulos de fuente (SECOP II / datos.gov.co
+y DANE con sus tres cifras de informalidad); al final, el panel de accesibilidad con lectura en voz alta.
+
+**Material:** chat dibujado en Remotion, `public/assets/accesibilidad.mp4`.
+
+### 8. Cierre · 7,9 s de voz + ~3 s de sostén (versión final)
 
 **Voz:**
-> Funciona en el celular que ya tienen, por chat, sin instalar nada. Usa datos abiertos de
-> datos.gov.co y cifras del DANE.
+> Llegó: para que la ayuda llegue una vez, y a quien le toca. Llegó funciona hoy, con datos de prueba, y
+> sirve para cualquier emergencia. Pruébelo usted mismo.
 
-**Se ve:** celular de gama baja con el chat; ícono del panel de accesibilidad (lectura en voz alta);
-rótulos de fuente: SECOP II (datos.gov.co) y DANE (GEIH, jul-sep 2026: informalidad Cali A.M. 44,5 %,
-Pereira A.M. 38,4 %, Manizales A.M. 33,9 %, `docs/hitos.md`). Pestaña Programas: «sirve para cualquier
-emergencia» (sin voz).
+**Se ve:** logo con la tilde (aterriza en el primer «Llegó:»), la frase, **www.llegó.com**, WhatsApp
++57 311 5950596, SMS +57 304 673 7700, «Equipo Gludcito Rebirth» destacado, el repositorio
+github.com/Brayan-22/GovTech-Transparencia-Gludsito y el pie «GovTech Hackathon 2026 · Track
+Transparencia · MinTIC · Prototipo con datos ficticios».
 
-**Material:** captura nueva del panel de accesibilidad; `public/assets/programas.mp4`.
+## Tiempos (versión final, medidos con ffprobe)
 
-### 8. Cierre · 16 palabras · ~7 s
+Voz: 10,87 + 13,51 + 10,53 + 14,94 + 11,70 + 10,76 + 12,30 + 6,69 + 15,18 + 7,89 s = 114,4 s; con pausas de ~0,4 s y
+el sostén del cierre, el video final dura ~123,6 s. (La tabla de abajo es la del borrador original.)
 
-**Voz:**
-> Llegó: para que la ayuda llegue una vez, y a quien le toca. Pruébelo en www.llegó.com.
-
-**Se ve:** logo con la tilde llegando de nuevo (momento B); debajo, grande: **www.llegó.com**, y los
-dos números: **WhatsApp +57 311 5950596** y **SMS +57 304 673 7700**. «GovTech Hackathon 2026 · Track
-Transparencia · MinTIC · Prototipo con datos ficticios». Sostener 2 s sin voz.
-
-**Material:** animación Remotion; nombre del equipo (pendiente).
-
-## Tiempos
 
 | Escena | Palabras | Voz estimada |
 |---|---|---|
@@ -247,3 +271,16 @@ material final (la animación se rehace en Remotion).
    rótulo dice «se sella con OpenTimestamps» sin afirmar confirmación en bloque.
 5. **Estilo visual**: paleta clara de Llegó (`tema.ts`) con el mockup de celular; confirmar.
 6. **Autorización de créditos** para la fase 2: 8 escenas, modelo propuesto arriba.
+
+## Actualización v3 (13-dic, 12:10)
+
+**Escena nueva 6d «Reportar irregularidades»** (después de 6c «Descarga los datos», antes de Viabilidad), 19,4 s,
+voz `aaHazWoK3mKbTTLZFgIE`, `eleven_flash_v2_5`, archivo `public/audio/v2/scene_06d.mp3`:
+
+> ¿Algo no cuadra? Cualquier persona puede reportar una irregularidad, sin registrarse y sin dar su nombre: me cobraron por un apoyo, dicen que me entregaron y no me llegó, o una colecta que parece falsa. El reporte recibe un código para seguirlo, y la alcaldía lo ve en su tablero, agrupado por sector, junto a las alertas de entregas dobles.
+
+Se ve: celular con la portada real (sección «¿Te mostraron un comprobante o viste algo raro?», formulario «Reportar algo raro» con la categoría «Me cobraron por un apoyo» elegida, sin enviar) y, desde «El reporte recibe un código», la vista Funcionarios (alertas de duplicidad e irregularidades). Frases de apoyo sincronizadas con la voz. Capturas: `reportes-portada.mp4`, `funcionarios-reportes.mp4`. Grabado también, sin usar en el corte: `prueba-trampas.mp4` («Ponlo a prueba»).
+
+**Cierre (escena 8)**: se añade el código QR de `https://wa.me/573115950596?text=HOLA` (verde oscuro sobre blanco, corrección Q, margen de 4 módulos, 290 px) junto a la tarjeta de WhatsApp, con el rótulo «Escanea y escribe HOLA». Sostén final de unos 10 s. El QR suelto, en 1024 px y fondo blanco: `out/qr-whatsapp.png`.
+
+Duración total del corte v3: unos 147 s (`out/entrega-v3.mp4`).

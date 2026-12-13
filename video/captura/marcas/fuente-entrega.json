@@ -1,0 +1,19 @@
+{
+ "consultar": 2.61,
+ "resultado": 2.64,
+ "rect_resultado": {
+  "x": 0.05,
+  "y": 0.3014,
+  "w": 0.9,
+  "h": 0.4966
+ },
+ "entregar": 5.25,
+ "codigo": 8.08,
+ "confirmar": 9.49,
+ "rect_confirmada": {
+  "x": 0.05,
+  "y": 0.1781,
+  "w": 0.9,
+  "h": 0.5638
+ }
+}
