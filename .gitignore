@@ -30,6 +30,7 @@ video/out/
 *.tfvars.json
 !*.tfvars.example
 *.tfplan
+tfplan
 crash.log
 crash.*.log
 
@@ -40,4 +41,5 @@ video/public/audio/narracion/
 # Documentos internos del equipo: viven solo en local, no en el repo público.
 docs/plan-para-ganar.md
 docs/guia-jurado.md
+docs/plan-sms-pana.md
 Flujo de llegó.com (export).md

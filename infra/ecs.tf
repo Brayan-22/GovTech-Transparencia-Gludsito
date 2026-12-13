@@ -68,7 +68,7 @@ resource "aws_ecs_task_definition" "api" {
       protocol      = "tcp"
     }]
 
-    environment = [
+    environment = concat([
       { name = "NODE_ENV", value = "production" },
       { name = "PORT", value = tostring(var.container_port) },
       { name = "LLEGO_DEMO", value = var.llego_demo ? "1" : "0" },
@@ -76,7 +76,20 @@ resource "aws_ecs_task_definition" "api" {
       # Bitácora (rama feat/trazabilidad-blockchain); la app las ignora si aún no la incluye.
       { name = "SELLO_MINUTOS", value = tostring(var.sello_minutos) },
       { name = "OTS_DESACTIVADO", value = var.ots_desactivado ? "1" : "0" },
-    ]
+      # Canal SMS. CONFIAR_CF_IP no se define: solo aplica al túnel de Cloudflare.
+      { name = "SMS_PROVIDER", value = var.sms_provider },
+      { name = "SMS_SEND_AUTH_HEADER", value = var.sms_send_auth_header },
+      { name = "SMS_SEND_AUTH_PREFIX", value = var.sms_send_auth_prefix },
+      { name = "SMS_BUDGET_MAX", value = tostring(var.sms_budget_max) },
+      { name = "SMS_BUDGET_USED", value = tostring(var.sms_budget_used) },
+      { name = "SMS_BUDGET_FILE", value = var.sms_budget_file },
+      { name = "SMS_MAX_PER_NUMBER", value = tostring(var.sms_max_per_number) },
+      { name = "SMS_DEBUG_PAYLOAD", value = var.sms_debug_payload ? "1" : "0" },
+      ],
+      # Vacías equivalen a no definidas: no se mandan.
+      var.sms_send_url == "" ? [] : [{ name = "SMS_SEND_URL", value = var.sms_send_url }],
+      var.sms_send_body == "" ? [] : [{ name = "SMS_SEND_BODY", value = var.sms_send_body }],
+    )
 
     secrets = local.container_secrets
 

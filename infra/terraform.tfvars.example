@@ -13,6 +13,16 @@ ssm_secrets = []
 clickhouse_user = "default"
 llego_demo      = true
 
+# Canal SMS real (InfiniReach). Carga antes SMS_SECRET y SMS_API_TOKEN en SSM y agrégalos a ssm_secrets.
+# El webhook de InfiniReach apunta a https://<dominio de CloudFront>/api/sms/entrante.
+# sms_provider  = "infinireach"   # por defecto "simulado": no sale ningún SMS
+# sms_send_url  = "https://api.infinireach.io/api/v1/messages"
+# sms_budget_max  = 85
+# sms_budget_used = 0             # súbelo a los SMS ya gastados antes de redesplegar (la cuota es efímera)
+# sms_max_per_number = 12
+# sms_debug_payload  = false
+# Opcionales: sms_send_auth_header, sms_send_auth_prefix, sms_send_body, sms_budget_file.
+
 # Bitácora (si la app la incluye): minutos entre sellos y sellado en OpenTimestamps.
 sello_minutos   = 30
 ots_desactivado = false

@@ -138,6 +138,8 @@ cargar CLICKHOUSE_URL        # https://<host>:8443
 cargar CLICKHOUSE_PASSWORD
 cargar CLICKHOUSE_SALT       # por ejemplo, el resultado de: openssl rand -hex 32
 cargar FUNCIONARIOS_TOKEN    # lee antes la nota de «Cambios necesarios en la app»
+cargar SMS_SECRET            # canal SMS: firma HMAC del webhook de InfiniReach
+cargar SMS_API_TOKEN         # canal SMS: token de la API de InfiniReach
 ```
 
 Después lista en `terraform.tfvars` **solo los que cargaste**:
@@ -151,6 +153,12 @@ ssm_secrets = ["CROMA_API_KEY", "CLICKHOUSE_URL", "CLICKHOUSE_PASSWORD", "CLICKH
 - SSM no admite valores vacíos: para desactivar algo, quítalo de la lista.
 - Usa la misma región de `aws_region`.
 - Cambiar un valor no reinicia la tarea: corre `scripts/deploy-back.sh` (reinicia el estado).
+- **Canal SMS (InfiniReach).** Además de `SMS_SECRET` y `SMS_API_TOKEN` en `ssm_secrets`, define en
+  `terraform.tfvars` `sms_provider = "infinireach"` y `sms_send_url` (ver `terraform.tfvars.example`).
+  Configura en InfiniReach el webhook `https://<dominio de CloudFront>/api/sms/entrante`; la firma
+  `X-Webhook-Signature` llega intacta porque la política de origen de `/api/*` reenvía todas las
+  cabeceras. El archivo de cuota (`data/sms-budget.json`) vive en el disco efímero de Fargate y se
+  pierde en cada despliegue: antes de redesplegar sube `sms_budget_used` a los SMS ya gastados.
 
 ### 3. Crear la infraestructura
 
@@ -318,7 +326,8 @@ eliminarse. Terraform no creó los secretos, así que se borran aparte:
 ```sh
 aws ssm delete-parameters --region us-east-1 --names \
   /llego/demo/CROMA_API_KEY /llego/demo/CLICKHOUSE_URL /llego/demo/CLICKHOUSE_PASSWORD \
-  /llego/demo/CLICKHOUSE_SALT /llego/demo/FUNCIONARIOS_TOKEN
+  /llego/demo/CLICKHOUSE_SALT /llego/demo/FUNCIONARIOS_TOKEN /llego/demo/SMS_SECRET \
+  /llego/demo/SMS_API_TOKEN
 ```
 
 Después quita de Hostinger los registros que apuntaban a CloudFront y los de validación. Si usaste
