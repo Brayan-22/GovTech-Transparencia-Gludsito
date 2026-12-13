@@ -71,7 +71,8 @@ Reglas:
   una fila que se desliza; en celular esa fila queda fija y la del logo se va al bajar. En un perfil,
   el botón dice la vista actual en celular («Funcionarios ▾») y «Cambiar de vista» en escritorio.
 - **Resultado de la consulta** (`.result`): icono, color y primeras palabras dicen lo mismo
-  («Puede recibir…», «No entregar…», «Revisa la cédula física»). Nunca muestra de quién ni cuándo.
+  («Sí, ya tiene…: no entregar», «No tiene…: puede recibir», «Revisa la cédula física»): conserva
+  el sí o no y termina con la acción. Nunca muestra de quién ni cuándo.
 - **Cifras** (`.kpis`, `.big3`, `.promise`): en celular, dos columnas o filas compactas; no deben
   empujar la tarea fuera de la primera pantalla.
 - **Pestañas de funcionarios** (`.subnav`): se deslizan; el borde derecho se desvanece para avisar
