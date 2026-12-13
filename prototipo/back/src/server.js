@@ -172,8 +172,9 @@ const routes = [
     const b = await readJson(req);
     const lim = sms.limiteSimulador(clientId(req));
     if (lim.error) return send(res, lim.status, { error: lim.error });
-    const de = 'SIM-' + String(b.de || 'web').replace(/[^A-Za-z0-9-]/g, '').slice(0, 32);
-    const r = await sms.procesar({ de, texto: String(b.texto || ''), simular: true });
+    const canal = b.canal === 'whatsapp' ? 'whatsapp' : 'sms'; // solo cambia el estilo de los textos: nada sale
+    const de = (canal === 'whatsapp' ? 'SIM-WA-' : 'SIM-') + String(b.de || 'web').replace(/[^A-Za-z0-9-]/g, '').slice(0, 32);
+    const r = await sms.procesar({ de, texto: String(b.texto || ''), simular: true, canal });
     return send(res, 200, { respuesta: r.respuesta });
   }],
   ['GET', /^\/api\/sms\/presupuesto$/, (req, res) => send(res, 200, sms.presupuesto()), true],

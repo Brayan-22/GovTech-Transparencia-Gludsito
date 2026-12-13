@@ -40,12 +40,13 @@ test('firma de Kapso: HMAC-SHA256 hex del cuerpo crudo', () => {
 test('inscripción por WhatsApp: responde por Kapso y queda con canal WhatsApp', async () => {
   const { st, sms, enviados } = nuevo();
   await wa(sms, 'HOLA', 'w1');
-  await wa(sms, '9555000222, Rosa Prueba, 3', 'w3');
-  const r = await wa(sms, 'arepas, 1', 'w4');
-  assert.match(r.respuesta, /^Listo\. Seguimiento LG-/);
+  await wa(sms, '1', 'w2'); await wa(sms, '9555000222', 'w3'); await wa(sms, 'Rosa Prueba', 'w4'); await wa(sms, '3', 'w5'); await wa(sms, 'arepas', 'w6');
+  const r = await wa(sms, '1', 'w7');
+  assert.match(r.respuesta, /^✅ Listo, Rosa\./);
+  assert.match(r.respuesta, /\*LG-/);
   assert.equal(r.enviado, true);
-  assert.equal(enviados.length, 3);
-  const e = enviados[2];
+  assert.equal(enviados.length, 7);
+  const e = enviados[6];
   assert.equal(e.url, 'https://api.kapso.ai/meta/whatsapp/v24.0/123/messages');
   assert.equal(e.opts.headers['X-API-Key'], 'llave-prueba');
   assert.deepEqual({ ...e.body, text: undefined }, { messaging_product: 'whatsapp', recipient_type: 'individual', to: TEL, type: 'text', text: undefined });

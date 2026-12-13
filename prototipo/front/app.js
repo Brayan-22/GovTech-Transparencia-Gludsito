@@ -890,7 +890,7 @@
   }
   function quick() {
     const st = S.chat.stage, d = S.chat.draft || {};
-    if (S.chat.channel === 'sms' && API.ok) return [['HOLA', 'HOLA'], ['ESTADO', 'ESTADO'], ['AYUDA', 'AYUDA']];
+    if (S.chat.channel === 'sms' && API.ok) return [['HOLA', 'HOLA'], ['1 Ver mi apoyo', '1'], ['MENU', 'MENU']];
     if (st === 'new') return [['Hola', 'Hola']];
     if (st === 'consent') return [['Sí, autorizo', '1'], ['No', '2']];
     if (st === 'menu') return [['Inscribirme', '1'], ['¿En qué va mi apoyo?', '2'], ['Mi constancia', '3'], ['Reportar algo raro', '4'], ['Inscribir a un compañero', '5'], ...(pendingMine() ? [['Esto no me llegó', '6']] : []), ['Qué hacer con la plata', '7']];

@@ -68,7 +68,7 @@ test('inscripción corta en 3 respuestas y queda en el registro', async () => {
   const sms = SMS.createSms({ store: st, env: { SMS_SECRET: 's', SMS_BUDGET_FILE: tmpBudget() } });
   const n0 = st.records.length, b0 = st.bit.eventos.length;
   const r1 = await sms.procesar({ de: TEL(1), texto: 'HOLA' });
-  assert.match(r1.respuesta, /prototipo/); assert.match(r1.respuesta, /Ley 1581/); assert.match(r1.respuesta, /cedula, nombre, ciudad/); corta(r1);
+  assert.match(r1.respuesta, /prueba/); assert.match(r1.respuesta, /Ley 1581/); assert.match(r1.respuesta, /cedula, nombre, ciudad/); corta(r1);
   const r3 = await sms.procesar({ de: TEL(1), texto: '3101234567, Rosa Perez, 3' });
   assert.match(r3.respuesta, /Que vende/); corta(r3);
   const r4 = await sms.procesar({ de: TEL(1), texto: 'arepas, 3' });
@@ -122,8 +122,8 @@ test('ESTADO, REPORTAR, AYUDA y BAJA (con reingreso por HOLA)', async () => {
   await flujo('HOLA');
   await flujo('3101234568, Luis Gomez, 2'); await flujo('jugos, 2');
   assert.match(await flujo('ESTADO'), /Aun no tiene apoyos\. Su seguimiento es LG-/);
-  assert.match(await flujo('REPORTAR me cobraron por el kit'), /Reporte RP-/);
-  assert.match(await flujo('AYUDA'), /Comandos:/);
+  assert.match(await flujo('REPORTAR me cobraron por el kit'), /reporte RP-/);
+  assert.match(await flujo('AYUDA'), /Responda: 1 Ver mi apoyo/);
   assert.match(await flujo('BAJA'), /No le enviaremos mas mensajes/);
   assert.equal(await flujo('ESTADO'), ''); // de baja: no responde
   assert.match(await flujo('INICIO'), /Ley 1581/); // INICIO reabre (HOLA idéntico caería en idempotencia)
@@ -138,7 +138,7 @@ test('código de 4 dígitos confirma y NO abre disputa', async () => {
   const e = await S.entregar(st, { cedula: '3101234569', tipo: 'Kit de mercancía', fuente: 'Alcaldía de Manizales' }, true);
   assert.ok(e.id, JSON.stringify(e));
   assert.match(await flujo('0000'), /no coincide/);
-  assert.match(await flujo(e.codigo_demo), new RegExp(`Confirmada entrega ${e.constancia}`));
+  assert.match(await flujo(e.codigo_demo), new RegExp(`Entrega confirmada \\(${e.constancia}\\)`));
   const e2 = await S.entregar(st, { cedula: '3101234569', tipo: 'Capital semilla', fuente: 'Alcaldía de Manizales' }, true);
   assert.match(await flujo('NO'), /quedo en revision/);
   assert.equal(st.deliveries.find(d => d.id === e2.id).confirm, 'disputa');
@@ -162,11 +162,11 @@ test('simulador: sesiones separadas por id completo y de los números reales', a
   // Mismos dígitos, ids distintos: no comparten sesión.
   await sim('SIM-Wa1b2', 'HOLA');
   assert.match((await sim('SIM-Wx1y2z', 'HOLA')).respuesta, /Ley 1581/);
-  assert.match((await sim('SIM-Wa1b2', 'AYUDA')).respuesta, /Envie cedula|No entendi|Revise/);
+  assert.match((await sim('SIM-Wa1b2', 'AYUDA')).respuesta, /Envie los 3 datos/);
   // Un id simulado numérico no toca la sesión del teléfono real.
   await sms.procesar({ de: '3001234567', texto: 'HOLA' });
   assert.match((await sim('3001234567', 'HOLA')).respuesta, /Ley 1581/);
-  assert.match((await sms.procesar({ de: '3001234567', texto: 'AYUDA' })).respuesta, /Revise/);
+  assert.match((await sms.procesar({ de: '3001234567', texto: 'AYUDA' })).respuesta, /Envie los 3 datos/);
 });
 
 test('simulador: repetir ESTADO responde siempre; real sin id solo ignora dentro de la ventana', async () => {
@@ -180,7 +180,7 @@ test('simulador: repetir ESTADO responde siempre; real sin id solo ignora dentro
   assert.match(r1.respuesta, /Ley 1581/);
   assert.equal(r2.duplicado, true);
   const mockNow = Date.now; Date.now = () => mockNow() + 3 * 60 * 1000;
-  try { assert.match((await sms.procesar({ de: TEL(30), texto: 'HOLA' })).respuesta, /Revise|Ley 1581/); } finally { Date.now = mockNow; }
+  try { assert.match((await sms.procesar({ de: TEL(30), texto: 'HOLA' })).respuesta, /Envie los 3 datos|Ley 1581/); } finally { Date.now = mockNow; }
 });
 
 test('venta: «arepas» y luego «1» completa la inscripción', async () => {
@@ -305,7 +305,7 @@ test('flujo cruzado: código enviado a 3001234567 se confirma desde +57300123456
   assert.ok(e.id, JSON.stringify(e));
   const uid = st.ridToUid[st.deliveries.find(d => d.id === e.id).rid];
   await sms.enviarCodigo('3001234567', e.codigo_demo, { uid, entregaId: e.id, ciudad: 'Manizales' });
-  assert.match(await flujo('+573001234567', e.codigo_demo), new RegExp(`Confirmada entrega ${e.constancia}`));
+  assert.match(await flujo('+573001234567', e.codigo_demo), new RegExp(`Entrega confirmada \\(${e.constancia}\\)`));
 });
 
 // Rutas HTTP con el servidor real. El proveedor es InfiniReach pero el fetch hacia https://sms.test/ está
@@ -400,38 +400,40 @@ test('guía de la plata en el motor de mensajes: PLATA, datos, reparto, IA, coma
   // Antes de inscribirse, PLATA no abre la guía.
   await di('HOLA');
   assert.doesNotMatch(await di('PLATA'), /Te ayudo a pensar/);
-  await di('1'); await di('3109876543, Rosa Perez, 3'); assert.match(await di('arepas, 3'), /Listo/);
-  assert.match(await di('ayuda'), /PLATA/);
-  assert.match(await di('plata'), /^Te ayudo a pensar que hacer con la plata del apoyo/);
+  await di('1'); await di('3109876543'); await di('Rosa Perez'); await di('3'); await di('arepas'); assert.match(await di('3'), /Listo, Rosa/);
+  assert.match(await di('ayuda'), /Guía: qué hacer con la plata/);
+  assert.match(await di('plata'), /^Te ayudo a pensar qué hacer con la plata del apoyo/);
   assert.match(await di('800 mil'), /^Anotado: \$ 800\.000\./);
-  assert.match(await di('1'), /^.Tienes deudas/);
-  assert.match(await di('1'), /^Un ejemplo de como repartir \$ 800\.000/);
+  assert.match(await di('1'), /^¿Tienes deudas/);
+  assert.match(await di('1'), /^Un ejemplo de cómo repartir \$ 800\.000/);
   assert.deepEqual(preguntas[0].contexto, { monto: 800000, prioridad: 'surtir', gotaAGota: true, tieneDeudas: true, completo: true });
   assert.match(preguntas[0].cliente, /^guia:/);
-  assert.match(await di('me conviene un prestamo?'), /^Respuesta de la IA\.\n\nRecuerda: es una guia/);
+  assert.match(await di('me conviene un préstamo?'), /^Respuesta de la IA\.\n\nRecuerda: es una guía/);
   assert.equal(preguntas.length, 2);
   // ESTADO saca de la guía y responde el comando; PLATA empieza de nuevo; salir devuelve los comandos.
   assert.doesNotMatch(await di('estado'), /Respuesta de la IA/);
   assert.match(await di('plata'), /^Te ayudo a pensar/);
-  assert.match(await di('salir'), /^Listo\. Cuando quieras volver/);
-  assert.match(await di('hola'), /Comandos: ESTADO/);
+  assert.match(await di('salir'), /^Listo\. Cuando quieras volver[\s\S]*1\. Ver en qué va mi apoyo/);
+  assert.match(await di('hola'), /1\. Ver en qué va mi apoyo/);
   assert.equal(preguntas.length, 2);
 });
 
 test('guía de la plata: por SMS no se abre y remite a WhatsApp', async () => {
   const sms = nuevoSms();
   const di = async t => (await sms.procesar({ de: 'SIM-sms', texto: t, simular: true })).respuesta;
-  await di('HOLA'); await di('1'); await di('3105554433, Ana Gil, 1'); await di('jugos, 1');
+  await di('HOLA'); await di('3105554433, Ana Gil, 1'); await di('jugos, 1');
   assert.match(await di('PLATA'), /esta en WhatsApp/);
-  assert.match(await di('ayuda'), /Comandos: ESTADO/);
+  assert.match(await di('2'), /esta en WhatsApp/);
+  assert.match(await di('ayuda'), /Responda: 1 Ver mi apoyo/);
 });
 
 test('guía de la plata por WhatsApp (Kapso): el texto sale completo, con el reparto y la respuesta de la IA', { skip: typeof SMS.extraerKapso !== 'function' && 'requiere el adaptador de WhatsApp (rama feat/whatsapp-kapso)' }, async () => {
   const salientes = [], preguntas = [];
   const fetchImpl = async (url, opts) => { salientes.push(JSON.parse(opts.body).text.body); return { ok: true, status: 200, json: async () => ({ messages: [{ id: 'wamid.x' }] }), text: async () => '' }; };
   const sms = SMS.createSms({ store: S.createStore(), fetchImpl, asesor: asesorFalso(preguntas), env: { SMS_SECRET: 's', SMS_BUDGET_FILE: tmpBudget(), KAPSO_API_KEY: 'k', KAPSO_PHONE_NUMBER_ID: '123' } });
-  const di = async t => { await sms.procesar({ de: '573001112233', texto: t, canal: 'whatsapp' }); return salientes[salientes.length - 1]; };
-  await di('HOLA'); await di('1'); await di('3107778899, Luz Mora, 2'); await di('empanadas, 1');
+  let n = 0;
+  const di = async t => { await sms.procesar({ de: '573001112233', texto: t, id: 'k' + (n++), canal: 'whatsapp' }); return salientes[salientes.length - 1]; };
+  await di('HOLA'); await di('3107778899, Luz Mora, 2'); await di('empanadas'); await di('1');
   const inicio = await di('PLATA');
   assert.match(inicio, /no una asesoría/); assert.match(inicio, /¿Cuánta plata recibiste\?/);
   await di('recibí 800 mil y debo un gota a gota');

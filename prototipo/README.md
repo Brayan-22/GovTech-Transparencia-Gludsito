@@ -250,51 +250,60 @@ sequenceDiagram
   Note over S,B: Presupuesto agotado, no se envía y el webhook responde 200
 ```
 
-Por defecto la inscripción toma tres respuestas: HOLA (el aviso de prototipo y la autorización llegan en el mismo SMS que pide los datos), los datos y la actividad con el daño. Si la cédula ya está o es muy parecida, se responde su seguimiento sin crear otro registro.
+Por SMS la inscripción toma tres respuestas para no gastar cuota: HOLA (el aviso de prueba y la autorización llegan en el mismo SMS que pide los datos), los datos con comas y la actividad con el daño. Por WhatsApp el mismo motor hace una pregunta por mensaje, con ejemplo y opciones numeradas (HOLA, autorización 1/2, cédula, nombre, ciudad 1-3, qué vende, daño 1-3) y termina con el menú. Si en WhatsApp se mandan cédula, nombre y ciudad juntos con comas, se toma como autorización y se salta a «qué vende». Si la cédula ya está o es muy parecida, se responde su seguimiento sin crear otro registro. Una respuesta no válida repite la misma pregunta con su ejemplo.
 
 ### Estados de la conversación
 
-En el código los estados se llaman `datos`, `venta` y `registrado`. El estado `registrado` es el menú. Confirmar un código no es un estado aparte: se atiende dentro del menú.
+En SMS los estados son `datos`, `venta` y `registrado`. En WhatsApp son `consentimiento`, `cedula`, `nombre`, `ciudad`, `wventa`, `dano` y `registrado`. El estado `registrado` es el menú. Confirmar un código no es un estado aparte: se atiende dentro del menú. La opción 3 deja una marca (`esperaReporte`) para tomar el siguiente mensaje como reporte.
 
 ```mermaid
 stateDiagram-v2
   state "Sin sesión" as SinSesion
-  state "Datos" as Datos
+  state "Datos (SMS)" as Datos
+  state "Pregunta a pregunta (WhatsApp)" as Preg
   state "Actividad" as Actividad
   state "Registrado o menú" as Menu
   state "Baja" as BajaSt
   [*] --> SinSesion
-  SinSesion --> Datos: cualquier mensaje (aviso, Ley 1581 y pedido de datos)
+  SinSesion --> Datos: SMS (aviso, Ley 1581 y pedido de datos)
+  SinSesion --> Preg: WhatsApp (bienvenida y autorización)
   Datos --> SinSesion: responde 2 o no
   Datos --> Datos: datos incompletos
   Datos --> Menu: cédula ya registrada
   Datos --> Actividad: cédula nueva
   Actividad --> Actividad: falta el daño
   Actividad --> Menu: inscripción creada
-  Menu --> Menu: ESTADO, REPORTAR o AYUDA
-  Menu --> Menu: código de 4 dígitos
-  Menu --> Menu: NO, no me llegó
-  Menu --> BajaSt: BAJA
-  BajaSt --> Datos: HOLA o INICIO
+  Preg --> SinSesion: responde 2 o no
+  Preg --> Preg: respuesta no válida repite la pregunta
+  Preg --> Menu: cédula ya registrada o inscripción creada
+  Menu --> Menu: 1 a 4, palabras o código de 4 dígitos
+  Menu --> BajaSt: 0 o BAJA
+  BajaSt --> Datos: HOLA o INICIO (SMS)
+  BajaSt --> Preg: HOLA o INICIO (WhatsApp)
 ```
 
 La sesión dura 30 minutos sin actividad. Su clave es el HMAC del número, no el número en claro.
 
-### Comandos SMS
+### Comandos (SMS y WhatsApp)
 
-| Comando | Qué hace | Función del store |
-|---|---|---|
-| Cualquier texto sin sesión | Avisa que es prototipo con datos ficticios, indica que enviar los datos autoriza su uso (Ley 1581) y pide cédula, nombre y ciudad | Ninguna |
-| `2` o `NO` (al pedir los datos) | No autoriza: borra la sesión | Ninguna |
-| `cédula, nombre, ciudad` | Busca duplicados y sigue la inscripción. Si la cédula (o una parecida) ya está inscrita desde otro número, no da seguimiento y borra la sesión | `C.lookup` en core.js |
-| `actividad, daño` | Crea el registro y devuelve LG-xxxx | `inscribir` |
-| `ESTADO` | Cuenta apoyos, confirmados y pendientes | Lee `st.deliveries` directo |
-| `REPORTAR texto` | Abre un reporte anónimo | `reportar` |
-| `AYUDA` | Lista los comandos cortos | Ninguna |
-| Código de 4 dígitos | Confirma la entrega pendiente reciente | `confirmar` |
-| `NO` | Marca que la entrega no llegó | `disputar` |
-| `BAJA` | Borra la sesión y deja de responder | Ninguna |
-| `HOLA` o `INICIO` tras BAJA | Vuelve a mostrar el aviso y pedir los datos | Ninguna |
+Mismo menú numerado en los dos canales. Las palabras equivalentes no distinguen tildes ni mayúsculas. Lo que no se reconoce devuelve el menú.
+
+| Número | Palabras | Qué hace | Función del store |
+|---|---|---|---|
+| Cualquier texto sin sesión | `HOLA` | Avisa que es prueba con datos ficticios y pide la autorización (Ley 1581): por SMS pide los datos en el mismo mensaje; por WhatsApp pregunta 1 (autorizo) o 2 (no) | Ninguna |
+| `2` o `NO` (al pedir la autorización o los datos) | `no autorizo` | No autoriza: borra la sesión | Ninguna |
+| `cédula, nombre, ciudad` | | SMS: busca duplicados y sigue la inscripción. WhatsApp: atajo que cuenta como autorización. Si la cédula (o una parecida) ya está inscrita desde otro número, no da seguimiento y borra la sesión | `C.lookup` en core.js |
+| `actividad, daño` (SMS) | | Crea el registro y devuelve LG-xxxx | `inscribir` |
+| `1` | `ESTADO` | Apoyos confirmados, esperando código y en revisión | Lee `st.deliveries` directo |
+| `2` | `PLATA`, `MI PLATA`, `FINANZAS`, `GUIA` | WhatsApp: abre la guía de la plata. SMS: remite a WhatsApp, no cabe en 160 caracteres. Dentro de la guía los números son respuestas de la guía; `0` o `MENU` salen | `finanzas.js` |
+| `3` | `REPORTAR texto` | Pide el reporte en un mensaje y lo abre como reporte anónimo (también en un paso con `REPORTAR texto`) | `reportar` |
+| `4` | `NO`, `NO ME LLEGÓ` | Marca que la entrega no llegó | `disputar` |
+| `0` | `BAJA`, `SALIR` | Borra la sesión y deja de responder | Ninguna |
+| `MENU` | `AYUDA`, `HOLA` | Muestra el menú | Ninguna |
+| Código de 4 dígitos | | Confirma la entrega pendiente reciente | `confirmar` |
+| `HOLA` o `INICIO` tras la baja | | Vuelve a mostrar el aviso y pide la autorización | Ninguna |
+
+Todos los SMS miden 160 caracteres o menos después de quitar tildes (lo comprueba `test/menu.test.js`). El simulador web acepta `canal: "whatsapp"` en `POST /api/sms/simulado` para ver los textos de WhatsApp sin enviar nada; la página sigue usando el estilo SMS.
 
 ### Diseño para una cuota limitada
 
