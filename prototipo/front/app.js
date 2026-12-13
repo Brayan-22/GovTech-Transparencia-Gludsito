@@ -11,6 +11,7 @@
   const DEMO_ID = '9001234567';
   // Número real del canal SMS (se llena al contratarlo; vacío = solo simulador web).
   const SMS_REAL = '+57 304 673 7700';
+  const WA_REAL = '+57 311 595 0596';
   const $ = s => document.querySelector(s);
   // ---------- acceso abierto ----------
   // No hay pantalla de entrada: la página pide sola una sesión de invitado (POST /api/sesion, solo en
@@ -266,13 +267,14 @@
       <div>
         <h1>Sigue cada apoyo tras el sismo, hasta que llega</h1>
         <p class="hlead"><b>Llegó</b> es el registro único de Manizales, Pereira y Cali: cruza las listas para que nadie reciba dos veces, y cada comerciante confirma con un código que el apoyo sí le llegó.</p>
+        <div class="row"><a class="btn sun" href="https://wa.me/${WA_REAL.replace(/\D/g, '')}?text=HOLA" target="_blank" rel="noopener">${ico('chat')} Escribir por WhatsApp</a><a class="btn line" href="sms:${SMS_REAL.replace(/\s/g, '')}?&body=HOLA">${ico('send', 18)} Enviar un SMS, sin datos</a><a class="btn line" href="#comerciante">Ver la demo del chat</a>${API.ok ? `<button class="btn line nw" data-act="jump" data-to="s-sigue">${ico('shield', 18)} Sigue un apoyo</button>` : ''}</div>
+        <p class="lineas">Desde cualquier celular, escribe <b>HOLA</b> al <b>${WA_REAL}</b> (WhatsApp) o al <b>${SMS_REAL}</b> (mensaje de texto). Líneas de prueba: usa datos inventados.</p>
         <p class="hamb">${ico('globe', 20)}<span>Hoy sigue los apoyos del sismo. Está hecho para cualquier emergencia en Colombia: inundaciones, deslizamientos, sequías. <button class="linkbtn kbtn" data-act="programs">Ver cómo</button></span></p>
         <ol class="how" aria-label="Cómo funciona">
           <li><i aria-hidden="true">${ico('chat', 20)}</i><span><b>Se inscribe</b> por WhatsApp o mensaje de texto</span></li>
           <li><i aria-hidden="true">${ico('check', 20)}</i><span><b>Recibe y confirma</b> con su código LLEGÓ</span></li>
           <li><i aria-hidden="true">${ico('eye', 20)}</i><span><b>Cualquiera lo sigue</b>, sin ver nombres ni cédulas</span></li>
         </ol>
-        <div class="row"><a class="btn sun" href="https://wa.me/573115950596?text=HOLA" target="_blank" rel="noopener">${ico('chat')} Inscribir mi negocio por WhatsApp</a><a class="btn line" href="#comerciante">Ver la demo del chat</a>${API.ok ? `<button class="btn line nw" data-act="jump" data-to="s-sigue">${ico('shield', 18)} Sigue un apoyo</button>` : ''}</div>
         <button class="linkbtn" data-act="report" style="margin-top:6px">${ico('mega', 18)} Reportar algo raro, sin dar mi nombre</button>
       </div>
       <div class="hnow">
