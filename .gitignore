@@ -36,6 +36,7 @@ crash.*.log
 
 # Voz de la narración: grabaciones de una persona del equipo, no van al repo público
 video/*.ogg
+video/*.mpeg
 video/public/audio/narracion/
 
 # Documentos internos del equipo: viven solo en local, no en el repo público.
