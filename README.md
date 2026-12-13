@@ -160,7 +160,7 @@ docker compose up --build
 ```
 
 Abre http://localhost:8080. El pie de la página indica «API conectada» cuando el backend responde.
-La página pide usuario y clave; las credenciales de prueba van en la entrega del hackathon. Las
+La página abre sin usuario ni clave: en modo demo pide sola una sesión de invitado. Las
 variables opcionales (Croma, ClickHouse, SMS, sellado) están en `prototipo/docker-compose.yml` y se
 explican en `prototipo/README.md`.
 

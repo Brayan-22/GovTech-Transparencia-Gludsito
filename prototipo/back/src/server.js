@@ -160,6 +160,8 @@ const routes = [
   // Comerciante: «Esto no me llegó»
   ['POST', /^\/api\/entregas\/(E\d+)\/disputa$/, (req, res, m) => out(res, S.disputar(st, m[1])), true],
   // Acceso temporal de demostración
+  // Acceso abierto de la demo: sesión de invitado sin usuario ni clave. Fuera del modo demo no existe.
+  ['POST', /^\/api\/sesion$/, (req, res) => (DEMO ? send(res, 200, { token: auth.emitir('invitado'), usuario: 'invitado', expira_en_horas: L.SESION_MS / 3600000 }) : send(res, 403, { error: 'El acceso abierto solo existe en modo demo.' }))],
   ['POST', /^\/api\/login$/, async (req, res) => { const b = await readJson(req); return out(res, auth.login(clientId(req), b.usuario, b.clave)); }],
   // Funcionarios
   ['GET', /^\/api\/funcionarios\/auditoria$/, (req, res) => send(res, 200, S.auditoria(st)), true],

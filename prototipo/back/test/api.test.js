@@ -101,6 +101,16 @@ test('login: correcto devuelve token y sirve para rutas restringidas', async () 
   assert.equal(r.status, 200);
 });
 
+test('acceso abierto: la sesión de invitado no pide clave y sirve para rutas restringidas', async () => {
+  const sinSesion = { Authorization: '' };
+  assert.equal((await call('GET', '/api/funcionarios/analitica', null, sinSesion)).status, 401);
+  const s = await call('POST', '/api/sesion', null, sinSesion);
+  assert.equal(s.status, 200);
+  assert.equal(s.body.usuario, 'invitado');
+  const r = await call('GET', '/api/funcionarios/analitica', null, { Authorization: 'Bearer ' + s.body.token });
+  assert.equal(r.status, 200);
+});
+
 test('login: usuario o clave incorrectos dan 401 y no hay token', async () => {
   for (const b of [{ usuario: 'jurado', clave: 'mala' }, { usuario: 'nadie', clave: 'Llego2026' }, {}, { usuario: 'constructor', clave: 'x' }]) {
     const r = await call('POST', '/api/login', b, { Authorization: '', 'X-Forwarded-For': '9.9.9.' + Math.random() });

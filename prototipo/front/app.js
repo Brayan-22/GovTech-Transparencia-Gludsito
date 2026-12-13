@@ -12,28 +12,24 @@
   // Número real del canal SMS (se llena al contratarlo; vacío = solo simulador web).
   const SMS_REAL = '';
   const $ = s => document.querySelector(s);
-  // ---------- acceso temporal de demostración ----------
+  // ---------- acceso abierto ----------
+  // No hay pantalla de entrada: la página pide sola una sesión de invitado (POST /api/sesion, solo en
+  // modo demo) y la usa en las llamadas a la API. Si vence, pide otra y reintenta una vez.
   const TOKEN_KEY = 'llego-sesion';
-  // Respaldo cuando la página se sirve sin API (servidor estático): mismo usuario por defecto.
-  const LOCAL_USER = ['jurado', 'Llego2026'];
   const getToken = () => { try { return sessionStorage.getItem(TOKEN_KEY) || ''; } catch { return ''; } };
-  function lock(msg) {
-    try { sessionStorage.removeItem(TOKEN_KEY); } catch { /* sin sessionStorage */ }
-    document.body.classList.add('locked');
-    const e = $('#loginerr'); if (e) e.textContent = msg || '';
-    const c = $('#lclave'); if (c) c.value = '';
-    const u = $('#lusuario'); if (u) u.focus();
-  }
-  function unlock(token) {
-    try { sessionStorage.setItem(TOKEN_KEY, token); } catch { /* sin sessionStorage */ }
-    document.body.classList.remove('locked');
-    scrollTo(0, 0);
-  }
-  // Todas las llamadas a la API llevan la sesión; un 401 devuelve a la pantalla de acceso.
-  function apiFetch(url, opts = {}) {
+  const setToken = t => { try { if (t) sessionStorage.setItem(TOKEN_KEY, t); else sessionStorage.removeItem(TOKEN_KEY); } catch { /* sin sessionStorage */ } };
+  let pidiendo = null;
+  function sesion() {
     const t = getToken();
-    const headers = { ...(opts.headers || {}), ...(t ? { Authorization: 'Bearer ' + t } : {}) };
-    return fetch(url, { ...opts, headers }).then(r => { if (r.status === 401) lock('La sesión terminó. Vuelve a entrar.'); return r; });
+    if (t || !location.protocol.startsWith('http')) return Promise.resolve(t);
+    pidiendo = pidiendo || fetch('api/sesion', { method: 'POST' }).then(r => (r.ok ? r.json() : null)).then(j => { const k = (j && j.token) || ''; setToken(k); return k; }).catch(() => '').finally(() => { pidiendo = null; });
+    return pidiendo;
+  }
+  async function apiFetch(url, opts = {}, reintento = false) {
+    const t = await sesion();
+    const r = await fetch(url, { ...opts, headers: { ...(opts.headers || {}), ...(t ? { Authorization: 'Bearer ' + t } : {}) } });
+    if (r.status === 401 && !reintento) { setToken(''); return apiFetch(url, opts, true); }
+    return r;
   }
   // Espejo en la API (solo demo): las entregas que la página simula en el navegador se reflejan en el servidor
   // para que tengan constancia, bitácora y sello reales. Las llamadas de una misma entrega van en orden.
@@ -42,22 +38,6 @@
   const PEND = new Map();
   const enCola = (id, fn) => { const p = (PEND.get(id) || Promise.resolve()).then(fn).catch(() => {}); PEND.set(id, p); return p; };
   const mirror = (del, accion, body) => { if (del.apiId) enCola(del.id, () => apiPost(`api/entregas/${del.apiId}/${accion}`, body)); };
-  async function doLogin(f) {
-    const usuario = f.usuario.value.trim(), clave = f.clave.value;
-    const err = $('#loginerr'), btn = f.querySelector('button[type=submit]');
-    err.textContent = ''; btn.disabled = true;
-    try {
-      let r = null, j = null;
-      if (location.protocol.startsWith('http')) {
-        try { r = await fetch('api/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ usuario, clave }) }); j = await r.json(); } catch { r = null; j = null; }
-      }
-      if (r && j && r.ok && j.token) return unlock(j.token);
-      if (r && j && (r.status === 401 || r.status === 429)) { err.textContent = j.error || 'No se pudo entrar.'; return; }
-      // Sin API (servidor estático o archivo local): se valida contra el usuario por defecto.
-      if (usuario === LOCAL_USER[0] && clave === LOCAL_USER[1]) return unlock('local');
-      err.textContent = 'Usuario o clave incorrectos.';
-    } finally { btn.disabled = false; }
-  }
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const pad = n => String(n).padStart(2, '0');
   // Las fechas que se muestran van en hora de Colombia, igual que en la API, sin importar la zona del navegador.
@@ -284,22 +264,31 @@
     return `
     <section class="band deep hero"><div class="wrap hgrid">
       <div>
-        <h1>${title}</h1>
+        <h1>Sigue cada apoyo tras el sismo, hasta que llega</h1>
+        <p class="hlead"><b>Llegó</b> es el registro único de Manizales, Pereira y Cali: cruza las listas para que nadie reciba dos veces, y cada comerciante confirma con un código que el apoyo sí le llegó.</p>
+        <ol class="how" aria-label="Cómo funciona">
+          <li><i aria-hidden="true">${ico('chat', 20)}</i><span><b>Se inscribe</b> por WhatsApp o mensaje de texto</span></li>
+          <li><i aria-hidden="true">${ico('check', 20)}</i><span><b>Recibe y confirma</b> con su código LLEGÓ</span></li>
+          <li><i aria-hidden="true">${ico('eye', 20)}</i><span><b>Cualquiera lo sigue</b>, sin ver nombres ni cédulas</span></li>
+        </ol>
+        <div class="row"><a class="btn sun" href="#comerciante">${ico('chat')} Inscribir mi negocio por WhatsApp</a>${API.ok ? `<button class="btn line nw" data-act="jump" data-to="s-sigue">${ico('shield', 18)} Sigue un apoyo</button>` : ''}<button class="btn line" data-act="jump" data-to="s-donar">${ico('heart')} Quiero donar<span class="arr" aria-hidden="true">${ico('arrow', 18)}</span></button></div>
+        <button class="linkbtn" data-act="report" style="margin-top:6px">${ico('mega', 18)} Reportar algo raro, sin dar mi nombre</button>
+      </div>
+      <div class="hnow">
+        <h2>${title}</h2>
         <p class="prog"><span>Programa activo: ${esc(activeProgram().nombre)}</span><button class="linkbtn kbtn" data-act="programs">sirve para cualquier emergencia</button></p>
         <div class="cities" role="group" aria-label="Elegir ciudad">${['Todas', ...C.CITIES].map(c => `<button data-act="city" data-c="${c}" aria-pressed="${S.city === c}">${c === 'Todas' ? 'Las tres ciudades' : c}</button>`).join('')}</div>
         ${bits.length ? `<p class="today">${ico('clock', 18)} Hoy: ${bits.join(' · ')}</p>` : ''}
+        <figure class="waffle">
+        <div class="wgrid" style="--cols:${cols}" role="img" aria-label="${st.c} comercios confirmaron, ${st.r} recibieron sin confirmar y ${st.w} siguen esperando, de ${st.total} inscritos">${st.list.map(x => `<i class="${x.s === 'w' ? '' : x.s}${x.n ? ' n' : ''}"></i>`).join('')}</div>
+        <figcaption>Cada cuadro es uno de los ${num(st.total)} comercios inscritos${S.city === 'Todas' ? '' : ' en ' + S.city}; los anaranjados siguen esperando. Datos ficticios del prototipo.</figcaption>
+      </figure>
         <ul class="figs">
           <li><i class="sw c"></i><b>${num(st.c)}</b> confirmaron que les llegó</li>
           <li><i class="sw r"></i><b>${num(st.r)}</b> recibieron y falta que lo confirmen</li>
           <li><i class="sw w"></i><b>${num(st.w)}</b> siguen esperando su primer apoyo</li>
         </ul>
-        <div class="row"><a class="btn sun" href="#comerciante">${ico('chat')} Inscribir mi negocio por WhatsApp</a>${API.ok ? `<button class="btn line nw" data-act="jump" data-to="s-sigue">${ico('shield', 18)} Sigue un apoyo</button>` : ''}<button class="btn line" data-act="jump" data-to="s-donar">${ico('heart')} Quiero donar<span class="arr" aria-hidden="true">${ico('arrow', 18)}</span></button></div>
-        <button class="linkbtn" data-act="report" style="margin-top:6px">${ico('mega', 18)} Reportar algo raro, sin dar mi nombre</button>
       </div>
-      <figure class="waffle">
-        <div class="wgrid" style="--cols:${cols}" role="img" aria-label="${st.c} comercios confirmaron, ${st.r} recibieron sin confirmar y ${st.w} siguen esperando, de ${st.total} inscritos">${st.list.map(x => `<i class="${x.s === 'w' ? '' : x.s}${x.n ? ' n' : ''}"></i>`).join('')}</div>
-        <figcaption>Cada cuadro es uno de los ${num(st.total)} comercios inscritos${S.city === 'Todas' ? '' : ' en ' + S.city}; los anaranjados siguen esperando. Datos ficticios del prototipo.</figcaption>
-      </figure>
     </div></section>
     <div class="awning" aria-hidden="true"></div>
     ${trackSec()}${citiesSec()}${entitiesSec()}${toolsSec()}${realSec()}${chainSec()}
@@ -322,7 +311,82 @@
         <div class="cmeta"><span>${sw('c')}<b>${x.c}</b> confirmaron</span><span>${sw('r2')}<b>${x.r}</b> sin confirmar</span><span class="w">${sw('w')}<b>${x.w}</b> esperan</span><span>de <b>${x.total}</b> inscritos</span>${x.dup ? `<span><b>${x.dup}</b> ${x.dup === 1 ? 'entrega duplicada evitada' : 'entregas duplicadas evitadas'}</span>` : ''}</div>
         ${zonesOf(x.city)}
       </div>`; }).join('')}
-    </div></div></div></section>`;
+    </div></div>${geoBox()}</div></section>`;
+  }
+  // ---------- geovisor ----------
+  // Mapa real (Leaflet + OpenStreetMap) con un círculo por comuna o sector: solo agregados y con el
+  // mismo umbral de privacidad de las tablas. La librería se carga solo al abrirlo, para no gastar
+  // datos de quien no lo usa. La ubicación de cada sector es aproximada.
+  const GEO = {
+    Manizales: { c: [5.0600, -75.5050], z: 13, zonas: { 'Centro': [5.0689, -75.5174], 'La Galería': [5.0728, -75.5198], 'Chipre': [5.0762, -75.5290], 'La Enea': [5.0290, -75.4720], 'San José': [5.0752, -75.5160], 'Cable': [5.0560, -75.4860] } },
+    Pereira: { c: [4.8050, -75.6980], z: 13, zonas: { 'Centro': [4.8143, -75.6946], 'La 41': [4.8085, -75.7085], 'Cuba': [4.7905, -75.7300], 'Boston': [4.8040, -75.6790], 'Villa Santana': [4.8100, -75.6640], 'Olímpica': [4.7985, -75.7150] } },
+    Cali: { c: [3.4372, -76.5225], z: 12, zonas: { 'Centro': [3.4516, -76.5320], 'Siloé': [3.4250, -76.5570], 'Santa Elena': [3.4290, -76.5180], 'Distrito de Aguablanca': [3.4200, -76.4870], 'Alameda': [3.4380, -76.5360], 'San Nicolás': [3.4560, -76.5260] } }
+  };
+  const GEO_CAPA = { w: ['Siguen esperando', '#e08a4f'], g: ['Ya recibieron', '#1fa97f'], t: ['Inscritos', '#3d7fd9'] };
+  const geo = { open: false, auto: false, estado: '', capa: 'w', map: null, el: null, grupo: null, ciudad: null };
+  function geoDatos() {
+    const d = data(), got = new Set(d.dels.filter(x => x.status !== 'anulada' && x.confirm !== 'disputa').map(x => x.uid));
+    const out = [];
+    for (const city of C.CITIES) for (const z of C.ZONES[city]) {
+      const ps = d.persons.filter(p => p.city === city && p.zone === z), pos = GEO[city].zonas[z];
+      if (ps.length && pos) out.push({ city, z, pos, t: ps.length, w: ps.filter(p => !got.has(p.uid)).length });
+    }
+    return out;
+  }
+  function geoBox() {
+    const capas = Object.entries(GEO_CAPA).map(([k, [n, col]]) => `<button data-act="geocapa" data-k="${k}" aria-pressed="${geo.capa === k}"><i style="background:${col}" aria-hidden="true"></i>${n}</button>`).join('');
+    const cuerpo = geo.open ? (geo.estado === 'error' ? '<p class="geomsg" role="alert">No se pudo cargar el mapa: revisa la conexión. La misma información está arriba, en «Ver por comuna».</p>' : geo.estado === 'cargando' ? '<p class="geomsg" role="status">Cargando el mapa…</p>' : '')
+      : `<div class="geomsg"><button class="btn" data-act="geoopen">${ico('pin', 18)} Abrir el geovisor</button><span class="small muted">Carga un mapa de OpenStreetMap: usa datos del celular.</span></div>`;
+    return `<div class="geo" id="s-geovisor">
+      <div class="geohead"><h3>Geovisor: en qué sectores falta que llegue</h3><div class="seg geocapas" role="group" aria-label="Qué mostrar en el mapa">${capas}</div></div>
+      <div class="geoslot${geo.open && geo.estado === 'listo' ? ' on' : ''}" id="geoslot">${cuerpo}</div>
+      <p class="small muted">Cada círculo es una comuna o sector, en una ubicación aproximada; su tamaño es la cantidad de comercios. Los sectores con menos de ${C.MIN_CELL} inscritos no muestran cifras. Nunca se ubica un negocio ni una persona. Usa los botones de ciudad de arriba para acercarte.</p>
+    </div>`;
+  }
+  function geoCargar() {
+    if (window.L) return Promise.resolve();
+    return new Promise((ok, mal) => {
+      const css = document.createElement('link'); css.rel = 'stylesheet'; css.href = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.css'; css.integrity = 'sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY='; css.crossOrigin = '';
+      const js = document.createElement('script'); js.src = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.js'; js.integrity = 'sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo='; js.crossOrigin = '';
+      js.onload = ok; js.onerror = mal; css.onerror = mal;
+      document.head.append(css, js);
+      setTimeout(mal, 15000);
+    });
+  }
+  function geoAbrir() {
+    if (geo.open && geo.estado !== 'error') return;
+    geo.open = true; geo.estado = 'cargando'; keepY(() => {});
+    geoCargar().then(() => {
+      if (!geo.el) {
+        geo.el = document.createElement('div'); geo.el.className = 'geomap'; geo.el.setAttribute('role', 'application'); geo.el.setAttribute('aria-label', 'Mapa de comercios por sector. La misma información está en «Ver por comuna».');
+        geo.map = window.L.map(geo.el, { scrollWheelZoom: false, attributionControl: true }).setView([4.45, -75.95], 8);
+        // OpenStreetMap exige saber qué sitio pide las imágenes; la página en general no envía referente.
+        window.L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 17, referrerPolicy: 'strict-origin-when-cross-origin', attribution: '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>' }).addTo(geo.map);
+        geo.grupo = window.L.layerGroup().addTo(geo.map);
+      }
+      geo.estado = 'listo'; keepY(() => {});
+    }).catch(() => { geo.estado = 'error'; keepY(() => {}); });
+  }
+  // Tras cada render el mapa (que vive fuera del HTML generado) se vuelve a colgar en su sitio.
+  function geoMount() {
+    const slot = $('#geoslot');
+    if (!slot || !geo.open || geo.estado !== 'listo' || !geo.el) return;
+    if (geo.el.parentNode !== slot) slot.appendChild(geo.el);
+    const Lf = window.L, [nombre, color] = GEO_CAPA[geo.capa], max = Math.max(1, ...geoDatos().map(x => x.t));
+    geo.grupo.clearLayers();
+    for (const x of geoDatos()) {
+      const oculto = x.t < C.MIN_CELL, v = geo.capa === 'w' ? x.w : geo.capa === 'g' ? x.t - x.w : x.t;
+      const m = Lf.circleMarker(x.pos, oculto ? { radius: 7, color: '#6b7a76', weight: 2, fillColor: '#9aa8a4', fillOpacity: 0.5 } : { radius: 8 + 22 * Math.sqrt(v / max), color: '#0b2f2c', weight: 1.5, fillColor: color, fillOpacity: 0.78 });
+      m.bindPopup(`<b>${esc(x.z)}</b>, ${esc(x.city)}<br>${oculto ? `Menos de ${C.MIN_CELL} comercios inscritos: no se muestran cifras.` : `${num(x.t)} inscritos · ${num(x.t - x.w)} ya recibieron · <b>${num(x.w)} siguen esperando</b>`}`);
+      if (!oculto) m.bindTooltip(`${esc(x.z)}: ${num(v)}`, { direction: 'top' });
+      m.addTo(geo.grupo);
+    }
+    geo.map.invalidateSize();
+    if (geo.ciudad !== S.city) {
+      geo.ciudad = S.city;
+      if (GEO[S.city]) geo.map.setView(GEO[S.city].c, GEO[S.city].z);
+      else geo.map.fitBounds(C.CITIES.map(c => GEO[c].c), { padding: [40, 40] });
+    }
   }
   function zonesOf(city) {
     const d = data(), got = new Set(d.dels.filter(x => x.status !== 'anulada' && x.confirm !== 'disputa').map(x => x.uid));
@@ -755,7 +819,7 @@
   }
 
   // ---------- vista del comerciante ----------
-  const MENU = '¿Qué necesitas? Responde con el número:\n1 · Inscribirme\n2 · ¿En qué va mi apoyo?\n3 · Mi constancia\n4 · Reportar algo raro\n5 · Inscribir a un compañero\n6 · Esto no me llegó\n\nLlegó nunca te envía links ni te pide dinero.';
+  const MENU = '¿Qué necesitas? Responde con el número:\n1 · Inscribirme\n2 · ¿En qué va mi apoyo?\n3 · Mi constancia\n4 · Reportar algo raro\n5 · Inscribir a un compañero\n6 · Esto no me llegó\n7 · Qué hacer con la plata del apoyo\n\nLlegó nunca te envía links ni te pide dinero.';
   function com() {
     const sms = S.chat.channel === 'sms';
     const q = quick();
@@ -829,7 +893,7 @@
     if (S.chat.channel === 'sms' && API.ok) return [['HOLA', 'HOLA'], ['ESTADO', 'ESTADO'], ['AYUDA', 'AYUDA']];
     if (st === 'new') return [['Hola', 'Hola']];
     if (st === 'consent') return [['Sí, autorizo', '1'], ['No', '2']];
-    if (st === 'menu') return [['Inscribirme', '1'], ['¿En qué va mi apoyo?', '2'], ['Mi constancia', '3'], ['Reportar algo raro', '4'], ['Inscribir a un compañero', '5'], ...(pendingMine() ? [['Esto no me llegó', '6']] : [])];
+    if (st === 'menu') return [['Inscribirme', '1'], ['¿En qué va mi apoyo?', '2'], ['Mi constancia', '3'], ['Reportar algo raro', '4'], ['Inscribir a un compañero', '5'], ...(pendingMine() ? [['Esto no me llegó', '6']] : []), ['Qué hacer con la plata', '7']];
     if (st === 'reg_id') return d.forOther ? [['Cédula de prueba del compañero', '9007654321']] : [['Mi cédula de prueba', DEMO_ID]];
     if (st === 'reg_near') return [['Sí, soy yo', '1'], ['No', '2']];
     if (st === 'reg_name') return d.forOther ? [['Jhon Fredy Angulo Caicedo', 'Jhon Fredy Angulo Caicedo']] : [['Rosa Elvira Cardona Muñoz', 'Rosa Elvira Cardona Muñoz']];
@@ -841,9 +905,16 @@
     if (st === 'reg_wall') return [['Sí, publicar sin mi nombre', '1'], ['No, gracias', '2']];
     if (st === 'reg_photo') return [['Enviar foto del puesto', 'foto'], ['No tengo foto', '2']];
     if (st === 'reopen') return [['Ya volví a vender', '1'], ['Vendo a medias', '2'], ['Todavía no puedo', '3']];
+    if (st === 'fin_monto') { const m = finMonto(); return [...(m ? [[`Recibí ${FIN.pesos(m)}`, String(m)]] : [['Recibí $ 800.000', '800000']]), ['Fue en mercancía', 'Fue en mercancía']]; }
+    if (st === 'fin_uso') return [['Volver a surtir', '1'], ['Pagar deudas', '2'], ['Gastos de la casa', '3'], ['No lo tengo claro', '4']];
+    if (st === 'fin_deuda') return [['Sí, gota a gota', '1'], ['Otras deudas', '2'], ['No debo nada', '3']];
+    if (st === 'fin_tema') return [...FIN.TEMAS.map((t, i) => [t.titulo, String(i + 1)]), ['Volver al menú', '0']];
     if (st === 'report') return [['Me cobraron por el kit', 'En la entrega me pidieron cinco mil pesos por el kit']];
     return [];
   }
+  // Educación financiera: guía general con el módulo Finanzas; el último apoyo en plata sirve de ejemplo.
+  const FIN = window.Finanzas;
+  const finMonto = () => { const p = myPerson(); const d = p ? data().dels.filter(x => x.uid === p.uid && x.status !== 'anulada' && /\$/.test(x.amount || '')).pop() : null; return d ? FIN.limpiarMonto(d.amount) : 0; };
   const pendingMine = () => { const p = myPerson(); return p ? data().dels.filter(x => x.uid === p.uid && x.status !== 'anulada' && !x.confirm).pop() : null; };
   const bot = text => S.chat.msgs.push({ from: 'bot', text, ts: Date.now() });
   // «Escribiendo…»: las respuestas del bot salen tras 600-900 ms con tres puntos animados.
@@ -1010,6 +1081,31 @@
         else { const r = newReport({ city: del.city, category: v === 'no' ? 'Dicen que me entregaron y no me llegó' : 'Llegó incompleto o en mal estado', source: 'Comerciante, desde WhatsApp', text: v === 'no' ? 'El comerciante responde que no recibió la entrega registrada.' : 'El comerciante responde que la entrega llegó incompleta.', delivery: del.id }); bot(`Lo sentimos. Abrimos el reporte ${r.code} para revisar la entrega ${del.code}. Te contamos por aquí lo que encontremos.`); }
         step('consulta'); c.stage = 'menu'; bot(MENU); return;
       }
+      case 'fin_monto': {
+        if (!n && !/mercanc|especie|kit|herramient|nada/.test(lc)) { bot('Escribe solo el valor en pesos, por ejemplo 800000. Si no fue en plata, escribe «mercancía».'); return; }
+        c.draft = { fin: { monto: FIN.limpiarMonto(n) } };
+        if (!c.draft.fin.monto) { bot(FIN.textoPlan(FIN.plan({ monto: 0 }))); bot(FIN.AVISO); bot(FIN.menuTemas()); c.stage = 'fin_tema'; return; }
+        bot('¿Qué es lo más urgente para ti hoy?\n1 · Volver a surtir y vender\n2 · Pagar deudas\n3 · Gastos urgentes de la casa\n4 · No lo tengo claro'); c.stage = 'fin_uso'; return;
+      }
+      case 'fin_uso': {
+        const pr = { 1: 'surtir', 2: 'deudas', 3: 'casa', 4: 'nose' }[lc[0]];
+        if (!pr) { bot('Responde con un número del 1 al 4.'); return; }
+        c.draft.fin.prioridad = pr;
+        bot('¿Tienes deudas?\n1 · Sí, un gota a gota o pago diario\n2 · Sí, otras deudas\n3 · No debo nada'); c.stage = 'fin_deuda'; return;
+      }
+      case 'fin_deuda': {
+        if (!['1', '2', '3'].includes(lc[0])) { bot('Responde 1, 2 o 3.'); return; }
+        const f = c.draft.fin;
+        bot(FIN.textoPlan(FIN.plan({ monto: f.monto, prioridad: f.prioridad, gotaAGota: lc[0] === '1', tieneDeudas: lc[0] !== '3' })));
+        bot(FIN.AVISO);
+        bot(FIN.menuTemas()); c.stage = 'fin_tema'; return;
+      }
+      case 'fin_tema': {
+        const t = FIN.tema(lc[0]);
+        if (!t) { bot('Responde con el número del tema, o 0 para volver al menú.'); return; }
+        bot(`${t.titulo}\n\n${t.texto}`);
+        bot(`${FIN.DONDE_APRENDER}\n\n¿Otro tema? Responde con su número, o 0 para volver al menú.`); return;
+      }
       case 'report': {
         const p = myPerson();
         const r = newReport({ city: p ? p.city : 'Cali', category: /cobr|pag|plata|peso/.test(lc) ? 'Me cobraron por un apoyo' : 'Otra cosa', source: 'WhatsApp', text });
@@ -1038,6 +1134,7 @@
       bot(ds.length ? 'Tu constancia de apoyos:\n' + ds.map(d => `• ${d.support} de ${d.giver}, ${fdate(d.date)}. Código ${d.code}`).join('\n') + '\n\nCualquiera puede verificar el código en la página pública. Los apoyos son gratuitos.' + (ds.some(d => d.apiId) ? '\nPara ver tu apoyo paso a paso, toca «Sigue tu apoyo» en tu constancia, debajo del chat.' : '') : 'Todavía no tienes apoyos registrados. Tu inscripción está vigente.');
       bot(MENU); return;
     }
+    if (k === '7') { bot(`Te ayudo a pensar qué hacer con la plata del apoyo.\n\n${FIN.AVISO}`); bot('¿Cuánta plata recibiste o esperas recibir? Escribe el valor en pesos, o «mercancía» si no fue en plata.'); c.stage = 'fin_monto'; return; }
     if (k === '4') { bot('Cuéntanos qué pasó. Puedes escribir o mandar una nota de voz. No hace falta tu nombre.'); c.stage = 'report'; return; }
     if (k === '6') {
       const del = pendingMine();
@@ -1606,7 +1703,9 @@
     $('#view').innerHTML = VIEWS[v]();
     renderTour();
     if (v === 'comerciante') { const m = $('#msgs'); if (m) m.scrollTop = m.scrollHeight; }
-    if (v === 'inicio') privacyLive();
+    if (v === 'inicio') { privacyLive(); geoMount(); }
+    // En pantallas amplias el geovisor se abre solo; en celular se abre al tocarlo, para no gastar datos.
+    if (v === 'inicio' && !geo.open && !geo.auto && innerWidth >= 900) { geo.auto = true; setTimeout(() => { if (!lowEnd()) geoAbrir(); }, 800); }
     if (v === 'coordinacion' && !S.valid) setTimeout(() => runValid(false), 30);
   }
   function go(v) {
@@ -1639,6 +1738,8 @@
   const ACT = {
     enter: enterDialog,
     close: closeModal,
+    geoopen: () => geoAbrir(),
+    geocapa: el => { geo.capa = el.dataset.k; keepY(() => {}); },
     bitverify: () => verifyLocal(),
     bittamper: () => apiFetch('api/bitacora/demo/alterar', { method: 'POST' }).then(() => { BIT = null; bitLocal = null; keepY(() => {}); }),
     bitrestore: () => apiFetch('api/bitacora/demo/restaurar', { method: 'POST' }).then(() => { BIT = null; bitLocal = null; keepY(() => {}); }),
@@ -1827,9 +1928,6 @@
     });
     window.addEventListener('hashchange', () => { if (voz.speaking) parar(); });
   })();
-  $('#loginform').addEventListener('submit', e => { e.preventDefault(); doLogin(e.target); });
-  $('#logout').addEventListener('click', () => lock(''));
-  if (getToken()) document.body.classList.remove('locked'); else $('#lusuario').focus();
   load();
   save();
   render();

@@ -58,16 +58,19 @@ Variables opcionales: `LLEGO_PORT` (puerto local, 8080 por defecto), `FUNCIONARI
 para scripts: `Authorization: Bearer <token>`; si existe, también firma las sesiones) y
 `LLEGO_USUARIOS` (ver abajo).
 
-## Acceso temporal
+## Acceso
 
-Es un acceso de demostración para el jurado, no un sistema de usuarios. Al abrir la página aparece
-una pantalla de entrada antes de cualquier vista.
+La página abre directo, sin pantalla de entrada: cualquiera puede ver la portada y probar los
+perfiles. En modo demo (`LLEGO_DEMO` distinto de `0`) el frontend pide sola una sesión de invitado
+con `POST /api/sesion` (sin usuario ni clave) y la usa en las rutas restringidas; si vence, pide otra.
+Fuera del modo demo esa ruta responde 403 y las rutas restringidas necesitan `POST /api/login`.
+
+El acceso con usuario y clave sigue en la API para scripts y para un despliegue cerrado:
 
 - Usuario por defecto: `jurado`, clave `Llego2026` (quemados en `back/src/login.js`).
 - `LLEGO_USUARIOS=usuario:clave,otro:clave2` reemplaza esa lista (la clave puede llevar «:»).
 - `POST /api/login` con `{"usuario", "clave"}` responde un token de sesión firmado con HMAC-SHA256
-  que dura 12 horas; el frontend lo guarda en `sessionStorage` y lo manda en `Authorization: Bearer`.
-  Hay un botón «Cerrar sesión» y un 401 devuelve al login.
+  que dura 12 horas y se manda en `Authorization: Bearer`.
 - Máximo 10 intentos fallidos cada 15 minutos por cliente; después responde 429. El cliente se
   identifica por `cloudfront-viewer-address`, o por el último valor de `x-forwarded-for`, o por la
   IP del socket.

@@ -152,4 +152,6 @@ Lo que esta corrida muestra, sin maquillar:
 - WhatsApp sigue simulado en la página. El SMS ya tiene canal con webhook firmado, simulador web conectado y presupuesto de cuota (ver «Canal SMS (prueba de concepto)» en `prototipo/README.md`); falta confirmar el envío real con la guía del proveedor y llenar el número de prueba.
 - Los contratos de SECOP se filtran por palabras del objeto; un contrato para comerciantes con otra
   redacción no aparece.
-- El acceso con usuario y clave es temporal y de demostración (credenciales en el código, sesión firmada de 12 h); no sustituye una autenticación institucional.
+- La demo abre sin usuario ni clave (sesión de invitado en modo demo): las vistas de funcionario y de fuente de apoyo quedan a la vista de cualquiera. Un despliegue real necesita autenticación institucional.
+- La guía «Qué hacer con la plata del apoyo» es orientación general con reglas fijas, no asesoría financiera; sus textos no los ha revisado una entidad financiera.
+- El geovisor ubica cada comuna o sector de forma aproximada y depende de OpenStreetMap y de unpkg.com para cargar el mapa.
